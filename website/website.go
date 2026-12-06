@@ -130,14 +130,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			for _, worker := range h.manager.Workers {
 				if strings.ToLower(worker.User.Username) == recipient {
 					for i, trade := range trades {
-						if trade.Receiver.Username == worker.User.Username {
-							if err := worker.AcceptTrade(trade.ID); err != nil {
-								addErr(err.Error())
-							}
-
-							sender := senders[i]
-							sender.Bux -= amount
+						if err := worker.AcceptTrade(trade.ID); err != nil {
+							addErr(err.Error())
 						}
+
+						sender := senders[i]
+						sender.Bux -= amount
 					}
 
 					break

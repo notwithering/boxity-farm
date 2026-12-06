@@ -55,6 +55,8 @@ func Bootstrap(ctx Context) (BootstrapData, error) {
 		return BootstrapData{}, err
 	}
 
+	ctx.addContext(req)
+
 	req.Header.Set("accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8")
 	req.Header.Set("accept-language", "en-US,en;q=0.8")
 	req.Header.Set("cache-control", "no-cache")
