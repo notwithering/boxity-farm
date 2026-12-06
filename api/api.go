@@ -66,17 +66,20 @@ func doWithBackoff(req *http.Request) (*http.Response, error) {
 		}
 
 		resp, err := do(req)
-		if err != nil {
-			if resp.StatusCode == http.StatusTooManyRequests && attempt < maxAttempts {
-				wait := retryAfter(resp, backoff)
-				if ctxSleep(ctx, wait) {
-					return nil, ctx.Err()
-				}
-				backoff *= 2
-				continue
-			}
-			return nil, err
+		if err == nil {
+			return resp, nil // success: stop looping
 		}
+
+		if resp != nil && resp.StatusCode == http.StatusTooManyRequests && attempt < maxAttempts {
+			wait := retryAfter(resp, backoff)
+			if ctxSleep(ctx, wait) {
+				return nil, ctx.Err()
+			}
+			backoff *= 2
+			continue
+		}
+
+		return nil, err
 	}
 }
 
@@ -91,7 +94,6 @@ func ctxSleep(ctx context.Context, d time.Duration) bool {
 
 func retryAfter(resp *http.Response, fallback time.Duration) time.Duration {
 	if v := resp.Header.Get("Retry-After"); v != "" {
-		fmt.Println(v)
 		if secs, err := strconv.Atoi(v); err == nil {
 			return time.Duration(secs) * time.Second
 		}
