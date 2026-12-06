@@ -61,8 +61,6 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var data page
-
 	if r.Method == http.MethodPost {
 		defer http.Redirect(w, r, "/", http.StatusSeeOther)
 
@@ -100,7 +98,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 			for range amount {
 				w := h.manager.NewWorker()
-				if err := w.LoginGuest(); err != nil {
+				if err := w.Login(); err != nil {
 					h.error(err)
 				}
 			}
@@ -163,11 +161,19 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					break
 				}
 			}
+		case "clear_errors":
+			h.mutex.Lock()
+			h.errors = []error{}
+			h.mutex.Unlock()
 		default:
 			h.error(fmt.Errorf("unknown action: %s", action))
 		}
 
 		return
+	}
+
+	data := page{
+		Errors: h.errors,
 	}
 
 	for _, w := range h.manager.Workers {
@@ -180,11 +186,6 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			Status:   w.Status(),
 		})
 	}
-
-	data.Errors = h.errors
-	h.mutex.Lock()
-	h.errors = []error{}
-	h.mutex.Unlock()
 
 	err := indexTmpl.Execute(w, data)
 	if err != nil {

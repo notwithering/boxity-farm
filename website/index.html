@@ -11,11 +11,6 @@
 	</head>
 
 	<body>
-		{{ range .Errors }}
-			<p style="color: red;">{{ . }}</p>
-		{{ end }}
-
-
 		<section>
 			<h1>workers</h1>
 
@@ -123,6 +118,26 @@
 					placeholder="username"
 				/>
 			</form>
+		</section>
+
+		<section>
+			<h1>errors</h1>
+
+			{{ if gt (len .Errors) 0 }}
+				<ul style="color: red;">
+					{{ range .Errors }}
+						<li>{{ . }}</li>
+					{{ end }}
+				</ul>
+
+				<form action="/" method="post">
+					<button type="submit" name="action" value="clear_errors">
+						clear errors
+					</button>
+				</form>
+			{{ else }}
+				<p style="color: green;">no errors</p>
+			{{ end }}
 		</section>
 	</body>
 </html>
