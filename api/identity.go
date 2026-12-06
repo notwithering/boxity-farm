@@ -1,0 +1,89 @@
+package api
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"time"
+)
+
+type User struct {
+	ID               string   `json:"_id"`
+	Username         string   `json:"username"`
+	ProfilePicture   string   `json:"pfp"`
+	Country          string   `json:"country"`
+	HideFlag         bool     `json:"hideFlag"`
+	About            string   `json:"about"`
+	SocialLinks      []string `json:"socialLinks"`
+	FollowersCount   int      `json:"followersCount"`
+	FollowingCount   int      `json:"followingCount"`
+	ConnectionsCount int      `json:"connectionsCount"`
+	// Stats
+	// Streak
+	// LevelRewards
+	Bux       int       `json:"bux"`
+	Gems      int       `json:"gems"`
+	CreatedAt time.Time `json:"createdAt"`
+	// Pass
+}
+
+type Principal struct {
+	AccessToken string `json:"accessToken"`
+	User        User   `json:"user"`
+}
+
+type BootstrapData struct {
+	Principal Principal
+	Session   string
+}
+
+func Bootstrap(ctx Context) (BootstrapData, error) {
+	req, err := newRequestWithContext(ctx.Context, http.MethodPost, "/api/identity/bootstrap", nil)
+	if err != nil {
+		return BootstrapData{}, err
+	}
+
+	req.Header.Set("accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8")
+	req.Header.Set("accept-language", "en-US,en;q=0.8")
+	req.Header.Set("cache-control", "no-cache")
+	req.Header.Set("pragma", "no-cache")
+	req.Header.Set("priority", "u=0, i")
+	req.Header.Set("sec-ch-ua", "\"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Brave\";v=\"158\"")
+	req.Header.Set("sec-ch-ua-mobile", "?0")
+	req.Header.Set("sec-ch-ua-platform", "\"Linux\"")
+	req.Header.Set("sec-fetch-dest", "document")
+	req.Header.Set("sec-fetch-mode", "navigate")
+	req.Header.Set("sec-fetch-site", "same-origin")
+	req.Header.Set("sec-fetch-user", "?1")
+	req.Header.Set("upgrade-insecure-requests", "1")
+	req.Header.Set("user-agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36")
+
+	resp, err := do(req)
+	if err != nil {
+		return BootstrapData{}, err
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return BootstrapData{}, err
+	}
+
+	var principal Principal
+	if err := json.Unmarshal(body, &principal); err != nil {
+		return BootstrapData{}, err
+	}
+
+	data := BootstrapData{
+		Principal: principal,
+	}
+
+	for _, cookie := range resp.Cookies() {
+		if cookie.Name == "__Host-bloxity_session" {
+			data.Session = cookie.Value
+			break
+		}
+	}
+
+	return data, nil
+}

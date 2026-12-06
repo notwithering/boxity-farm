@@ -1,0 +1,12 @@
+{
+	"languages": {
+		"HTML": {
+			"formatter": "prettier",
+			"prettier": {
+				"allowed": true,
+				"plugins": ["prettier-plugin-go-template"],
+				"parser": "go-template",
+			},
+		},
+	},
+}

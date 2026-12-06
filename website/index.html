@@ -1,0 +1,120 @@
+<!doctype html>
+<html>
+	<head>
+		<title>bloxity gem farm</title>
+
+		<style>
+			html {
+				zoom: 200%;
+			}
+		</style>
+	</head>
+
+	<body>
+		{{ range .Errors }}
+			<p>{{ . }}</p>
+		{{ end }}
+
+
+		<section>
+			<h1>workers</h1>
+
+			<form action="/" method="post">
+				<table>
+					<thead>
+						<tr>
+							<th>
+								<input
+									type="checkbox"
+									id="select-all-workers"
+								/>
+
+								<script>
+									document
+										.getElementById("select-all-workers")
+										.addEventListener("change", (e) => {
+											document
+												.querySelectorAll(
+													'input[name="worker"]',
+												)
+												.forEach(
+													(cb) =>
+														(cb.checked =
+															e.target.checked),
+												);
+										});
+								</script>
+							</th>
+							<th>pfp</th>
+							<th>username</th>
+							<th>bux</th>
+							<th>status</th>
+						</tr>
+					</thead>
+
+					{{ range $i, $worker := .Workers }}
+						<tr>
+							<td>
+								<input
+									type="checkbox"
+									name="worker"
+									value="{{ $i }}"
+								/>
+							</td>
+							<td>
+								<img height="48" src="{{ $worker.Image }}" />
+							</td>
+							<td>
+								{{ $worker.Username }}
+							</td>
+							<td>
+								{{ $worker.Bux }}
+							</td>
+							<td>
+								{{ if eq $worker.Status 0 }}
+									idle
+								{{ else if eq $worker.Status 1 }}
+									watching ad
+								{{ else if eq $worker.Status 2 }}
+									waiting for ad
+								{{ end }}
+							</td>
+						</tr>
+					{{ end }}
+				</table>
+
+				<button type="submit" name="action" value="new_worker">
+					add workers
+				</button>
+
+				<input
+					type="number"
+					name="new_worker_amount"
+					value="1"
+					min="1"
+					max="99"
+				/>
+
+				<br />
+
+				<button type="submit" name="action" value="transfer">
+					transfer
+				</button>
+
+				<input type="number" name="transfer_amount" value="5" min="1" />
+
+				<input
+					type="text"
+					name="transfer_recipient"
+					placeholder="username"
+				/>
+
+				<br />
+
+				<button type="submit" name="action" value="start_farm">
+					start farm
+				</button>
+			</form>
+		</section>
+	</body>
+</html>
