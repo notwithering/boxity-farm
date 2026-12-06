@@ -28,8 +28,20 @@ type User struct {
 }
 
 type Principal struct {
-	AccessToken string `json:"accessToken"`
-	User        User   `json:"user"`
+	AccessToken     string `json:"accessToken"`
+	AccountKind     string `json:"accountKind"`
+	GamePlaytimeSec int    `json:"gamePlaytimeSec"`
+	Identities      []Identity
+	// Principal
+	User User `json:"user"`
+}
+
+type Identity struct {
+	DisplayName   string    `json:"displayName"`
+	Email         string    `json:"email"`
+	EmailVerified bool      `json:"emailVerified"`
+	LinkedAt      time.Time `json:"linkedAt"`
+	Provider      string    `json:"provider"`
 }
 
 type BootstrapData struct {
