@@ -42,6 +42,18 @@ func (w *Worker) run(ctx context.Context) {
 		},
 	}
 
+	go func() {
+		for range time.Tick(13 * time.Minute) {
+			if !s.LoggedIn {
+				continue
+			}
+
+			if err := w.Login(); err != nil {
+				w.log(err)
+			}
+		}
+	}()
+
 	for {
 		select {
 		case <-ctx.Done():
@@ -168,17 +180,16 @@ func (w *Worker) log(a ...any) {
 	fmt.Println(a...)
 }
 
-func (w *Worker) LoginGuest() error {
+func (w *Worker) Login() error {
 	data, err := api.Bootstrap(w.Context())
 	if err != nil {
 		return err
 	}
-	if data.Session == "" {
-		return fmt.Errorf("no session")
-	}
 
 	w.Cmds <- func(s *State) {
-		s.Ctx.Session = data.Session
+		if data.Session != "" {
+			s.Ctx.Session = data.Session
+		}
 		s.Ctx.AccessToken = data.Principal.AccessToken
 		s.User = data.Principal.User
 		s.LoggedIn = true
