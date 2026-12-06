@@ -131,14 +131,8 @@ func do(req *http.Request) (*http.Response, error) {
 	return resp, fmt.Errorf("%s: %d", resp.Status, resp.StatusCode)
 }
 
-func doAndParse[T any](req *http.Request) (T, error) {
+func parse[T any](resp *http.Response) (T, error) {
 	var zero T
-
-	resp, err := doWithBackoff(req)
-	if err != nil {
-		return zero, err
-	}
-	defer resp.Body.Close()
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {

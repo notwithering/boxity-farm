@@ -20,7 +20,12 @@ func RewardStart(ctx Context) (RewardStartData, error) {
 	ctx.addContext(req)
 	req.Header.Set("Content-Type", "application/json")
 
-	return doAndParse[RewardStartData](req)
+	resp, err := doWithBackoff(req)
+	if err != nil {
+		return RewardStartData{}, err
+	}
+
+	return parse[RewardStartData](resp)
 }
 
 type RewardClaimData struct {
@@ -40,5 +45,10 @@ func RewardClaim(ctx Context, ticket string) (RewardClaimData, error) {
 	ctx.addContext(req)
 	req.Header.Set("Content-Type", "application/json")
 
-	return doAndParse[RewardClaimData](req)
+	resp, err := doWithBackoff(req)
+	if err != nil {
+		return RewardClaimData{}, err
+	}
+
+	return parse[RewardClaimData](resp)
 }

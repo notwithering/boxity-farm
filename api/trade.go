@@ -45,7 +45,12 @@ func MakeTrade(ctx Context, trade TradeRequest) (Trade, error) {
 	ctx.addContext(req)
 	req.Header.Set("content-type", "application/json")
 
-	return doAndParse[Trade](req)
+	resp, err := doWithBackoff(req)
+	if err != nil {
+		return Trade{}, err
+	}
+
+	return parse[Trade](resp)
 }
 
 func GetTrades(ctx Context) ([]Trade, error) {
@@ -56,9 +61,14 @@ func GetTrades(ctx Context) ([]Trade, error) {
 
 	ctx.addContext(req)
 
-	data, err := doAndParse[struct {
+	resp, err := doWithBackoff(req)
+	if err != nil {
+		return nil, err
+	}
+
+	data, err := parse[struct {
 		Trades []Trade `json:"trades"`
-	}](req)
+	}](resp)
 	if err != nil {
 		return nil, err
 	}
@@ -76,5 +86,10 @@ func RespondTrade(ctx Context, tradeId string, accept bool) (Trade, error) {
 	ctx.addContext(req)
 	req.Header.Set("content-type", "application/json")
 
-	return doAndParse[Trade](req)
+	resp, err := doWithBackoff(req)
+	if err != nil {
+		return Trade{}, err
+	}
+
+	return parse[Trade](resp)
 }
