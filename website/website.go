@@ -2,12 +2,15 @@ package website
 
 import (
 	_ "embed"
+	"errors"
+	"fmt"
 	"html/template"
 	"main/api"
 	"main/farm"
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 var (
@@ -25,7 +28,9 @@ func init() {
 }
 
 type Handler struct {
+	mutex   sync.Mutex
 	manager *farm.Manager
+	errors  []error
 }
 
 func NewHandler(manager *farm.Manager) *Handler {
@@ -33,7 +38,7 @@ func NewHandler(manager *farm.Manager) *Handler {
 }
 
 type page struct {
-	Errors  []string
+	Errors  []error
 	Workers []pageWorker
 }
 
@@ -44,6 +49,12 @@ type pageWorker struct {
 	Status   uint8
 }
 
+func (h *Handler) error(e error) {
+	h.mutex.Lock()
+	h.errors = append(h.errors, e)
+	h.mutex.Unlock()
+}
+
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/" {
 		http.NotFound(w, r)
@@ -51,13 +62,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var data page
-	addErr := func(s string) {
-		data.Errors = append(data.Errors, s)
-	}
 
 	if r.Method == http.MethodPost {
 		if err := r.ParseForm(); err != nil {
-			addErr(err.Error())
+			h.error(err)
 			goto render
 		}
 		action := r.FormValue("action")
@@ -91,18 +99,22 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			for range amount {
 				w := h.manager.NewWorker()
 				if err := w.LoginGuest(); err != nil {
-					addErr(err.Error())
+					h.error(err)
 				}
 			}
 		case "start_farm":
 			for _, worker := range selectedWorkers() {
-				go worker.StartFarming()
+				go func() {
+					if err := worker.StartFarming(); err != nil {
+						h.error(err)
+					}
+				}()
 			}
 		case "transfer":
 			recipient := strings.ToLower(r.FormValue("transfer_recipient"))
 			amount, _ := strconv.Atoi(r.FormValue("transfer_amount"))
 			if amount < 1 {
-				addErr("amount not")
+				h.error(errors.New("amount not good"))
 				goto render
 			}
 
@@ -120,7 +132,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 				trade, err := worker.SendBux(recipient, amount)
 				if err != nil {
-					addErr(err.Error())
+					h.error(err)
 				}
 
 				trades = append(trades, trade)
@@ -131,7 +143,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				if strings.ToLower(worker.User.Username) == recipient {
 					for i, trade := range trades {
 						if err := worker.AcceptTrade(trade.ID); err != nil {
-							addErr(err.Error())
+							h.error(err)
 						}
 
 						sender := senders[i]
@@ -142,7 +154,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		default:
-			addErr("unknown action: " + action)
+			h.error(fmt.Errorf("unknown action: %s", action))
 		}
 	}
 
@@ -156,6 +168,11 @@ render:
 			Status:   w.Status,
 		})
 	}
+
+	data.Errors = h.errors
+	h.mutex.Lock()
+	h.errors = []error{}
+	h.mutex.Unlock()
 
 	err := indexTmpl.Execute(w, data)
 	if err != nil {
