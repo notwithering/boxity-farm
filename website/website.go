@@ -64,9 +64,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var data page
 
 	if r.Method == http.MethodPost {
+		defer http.Redirect(w, r, "/", http.StatusSeeOther)
+
 		if err := r.ParseForm(); err != nil {
 			h.error(err)
-			goto render
+			return
 		}
 		action := r.FormValue("action")
 
@@ -113,12 +115,15 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					}
 				}()
 			}
+		case "stop_farm":
+			h.error(errors.New("not impl"))
+			return
 		case "transfer":
 			recipient := strings.ToLower(r.FormValue("transfer_recipient"))
 			amount, _ := strconv.Atoi(r.FormValue("transfer_amount"))
 			if amount < 1 {
 				h.error(errors.New("amount not good"))
-				goto render
+				return
 			}
 
 			var trades []api.Trade
@@ -161,9 +166,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		default:
 			h.error(fmt.Errorf("unknown action: %s", action))
 		}
-	}
 
-render:
+		return
+	}
 
 	for _, w := range h.manager.Workers {
 		user := w.User()
