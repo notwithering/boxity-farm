@@ -2,6 +2,7 @@ package farm
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"main/api"
 	"time"
@@ -14,7 +15,11 @@ const (
 )
 
 type Worker struct {
-	ID       int
+	ID   int
+	Cmds chan func(*State)
+}
+
+type State struct {
 	Ctx      api.Context
 	User     api.User
 	Bux      int
@@ -23,31 +28,113 @@ type Worker struct {
 	Farming  bool
 }
 
-func NewWorker(id int, ctx context.Context) *Worker {
+func NewWorker(id int) *Worker {
 	return &Worker{
-		ID: id,
+		ID:   id,
+		Cmds: make(chan func(*State)),
+	}
+}
+
+func (w *Worker) run(ctx context.Context) {
+	s := &State{
 		Ctx: api.Context{
 			Context: ctx,
 		},
 	}
-}
-
-func (w *Worker) StartFarming() error {
-	if w.Farming {
-		return nil
-	}
-	w.Farming = true
-
-	defer func() {
-		w.Status = WorkerStatusIdle
-	}()
 
 	for {
 		select {
-		case <-w.Ctx.Context.Done():
+		case <-ctx.Done():
+			return
+		case fn := <-w.Cmds:
+			fn(s)
+		}
+	}
+}
+
+func (w *Worker) Bux() int {
+	res := make(chan int, 1)
+	w.Cmds <- func(s *State) {
+		res <- s.Bux
+	}
+	return <-res
+}
+
+func (w *Worker) SetBux(n int) {
+	w.Cmds <- func(s *State) {
+		s.Bux = n
+	}
+}
+
+func (w *Worker) Context() api.Context {
+	res := make(chan api.Context, 1)
+	w.Cmds <- func(s *State) {
+		res <- s.Ctx
+	}
+	return <-res
+}
+
+func (w *Worker) Status() uint8 {
+	res := make(chan uint8, 1)
+	w.Cmds <- func(s *State) {
+		res <- s.Status
+	}
+	return <-res
+}
+
+func (w *Worker) SetStatus(status uint8) {
+	w.Cmds <- func(s *State) {
+		s.Status = status
+	}
+}
+
+func (w *Worker) User() api.User {
+	res := make(chan api.User, 1)
+	w.Cmds <- func(s *State) {
+		res <- s.User
+	}
+	return <-res
+}
+
+var ErrAlreadyFarming = errors.New("already farming")
+
+func (w *Worker) StartFarming() error {
+	claimed := make(chan bool, 1)
+
+	w.Cmds <- func(s *State) {
+		if s.Farming {
+			claimed <- false
+			return
+		}
+		s.Farming = true
+		claimed <- true
+	}
+
+	if !<-claimed {
+		return ErrAlreadyFarming
+	}
+
+	defer func() {
+		select {
+		case w.Cmds <- func(s *State) {
+			s.Farming = false
+		}:
+		case <-w.Context().Context.Done():
+		}
+	}()
+
+	return w.farmLoop()
+}
+
+func (w *Worker) farmLoop() error {
+	defer w.SetStatus(WorkerStatusIdle)
+
+	for {
+		select {
+		case <-w.Context().Context.Done():
 			return nil
 		default:
-			w.Status = WorkerStatusWatching
+			w.SetStatus(WorkerStatusWatching)
 
 			claimData, err := w.Reward()
 			if err != nil {
@@ -58,7 +145,7 @@ func (w *Worker) StartFarming() error {
 				break
 			}
 
-			w.Status = WorkerStatusWaiting
+			w.SetStatus(WorkerStatusWaiting)
 
 			if w.sleep(time.Until(claimData.NextAt) + 500*time.Millisecond) {
 				return nil
@@ -69,7 +156,7 @@ func (w *Worker) StartFarming() error {
 
 func (w *Worker) sleep(d time.Duration) bool {
 	select {
-	case <-w.Ctx.Context.Done():
+	case <-w.Context().Context.Done():
 		return true
 	case <-time.After(d):
 		return false
@@ -82,78 +169,58 @@ func (w *Worker) log(a ...any) {
 }
 
 func (w *Worker) LoginGuest() error {
-	data, err := api.Bootstrap(w.Ctx)
+	data, err := api.Bootstrap(w.Context())
 	if err != nil {
 		return err
 	}
 	if data.Session == "" {
 		return fmt.Errorf("no session")
 	}
-	w.Ctx.Session = data.Session
 
-	w.Ctx.AccessToken = data.Principal.AccessToken
-	w.User = data.Principal.User
-	w.LoggedIn = true
+	w.Cmds <- func(s *State) {
+		s.Ctx.Session = data.Session
+		s.Ctx.AccessToken = data.Principal.AccessToken
+		s.User = data.Principal.User
+		s.LoggedIn = true
+	}
 
 	return nil
 }
 
 func (w *Worker) Reward() (api.RewardClaimData, error) {
-	startData, err := api.RewardStart(w.Ctx)
+	startData, err := api.RewardStart(w.Context())
 	if err != nil {
 		return api.RewardClaimData{}, err
 	}
 
-	if w.sleep(time.Duration(startData.MinWatchSec)*time.Second + time.Millisecond*500) {
+	if w.sleep(time.Duration(startData.MinWatchSec)*time.Second + 500*time.Millisecond) {
 		return api.RewardClaimData{}, context.Canceled
 	}
 
-	claimData, err := api.RewardClaim(w.Ctx, startData.Ticket)
+	claimData, err := api.RewardClaim(w.Context(), startData.Ticket)
 	if err != nil {
 		return api.RewardClaimData{}, err
 	}
 
-	w.Bux = claimData.Bux
-
+	w.SetBux(claimData.Bux)
 	return claimData, nil
 }
 
 func (w *Worker) SendBux(username string, amount int) (api.Trade, error) {
-	trade, err := api.MakeTrade(w.Ctx, api.TradeRequest{
+	return api.MakeTrade(w.Context(), api.TradeRequest{
 		RecieverUsername: username,
 		SenderBux:        amount,
 	})
-	if err != nil {
-		return api.Trade{}, err
-	}
-
-	return trade, nil
 }
 
 func (w *Worker) AcceptTrade(id string) error {
-	trade, err := api.RespondTrade(w.Ctx, id, true)
+	trade, err := api.RespondTrade(w.Context(), id, true)
 	if err != nil {
 		return err
 	}
 
-	w.Bux += trade.SenderBux
-	return nil
-}
-
-func (w *Worker) AcceptAllTrades() error {
-	trades, err := api.GetTrades(w.Ctx)
-	if err != nil {
-		return err
+	w.Cmds <- func(s *State) {
+		s.Bux += trade.SenderBux
 	}
-
-	for _, trade := range trades {
-		trade, err := api.RespondTrade(w.Ctx, trade.ID, true)
-		if err != nil {
-			w.log(err)
-		} else {
-			w.Bux += trade.SenderBux
-		}
-	}
-
 	return nil
 }

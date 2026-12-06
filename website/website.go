@@ -106,6 +106,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			for _, worker := range selectedWorkers() {
 				go func() {
 					if err := worker.StartFarming(); err != nil {
+						if errors.Is(err, farm.ErrAlreadyFarming) {
+							return
+						}
 						h.error(err)
 					}
 				}()
@@ -122,12 +125,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			var senders []*farm.Worker
 
 			for _, worker := range selectedWorkers() {
-				if strings.ToLower(worker.User.Username) == recipient {
+				if strings.ToLower(worker.User().Username) == recipient {
 					continue
 				}
 
-				if amount > worker.Bux {
-					amount = worker.Bux
+				workerBux := worker.Bux()
+				if amount > workerBux {
+					amount = workerBux
 				}
 
 				trade, err := worker.SendBux(recipient, amount)
@@ -140,14 +144,15 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 
 			for _, worker := range h.manager.Workers {
-				if strings.ToLower(worker.User.Username) == recipient {
+				if strings.ToLower(worker.User().Username) == recipient {
 					for i, trade := range trades {
 						if err := worker.AcceptTrade(trade.ID); err != nil {
 							h.error(err)
 						}
 
-						sender := senders[i]
-						sender.Bux -= amount
+						senders[i].Cmds <- func(s *farm.State) {
+							s.Bux -= amount
+						}
 					}
 
 					break
@@ -161,11 +166,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 render:
 
 	for _, w := range h.manager.Workers {
+		user := w.User()
+
 		data.Workers = append(data.Workers, pageWorker{
-			Username: w.User.Username,
-			Image:    w.User.ProfilePicture,
-			Bux:      w.Bux,
-			Status:   w.Status,
+			Username: user.Username,
+			Image:    user.ProfilePicture,
+			Bux:      w.Bux(),
+			Status:   w.Status(),
 		})
 	}
 

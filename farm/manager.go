@@ -14,7 +14,8 @@ func NewManager(ctx context.Context) *Manager {
 }
 
 func (m *Manager) NewWorker() *Worker {
-	w := NewWorker(len(m.Workers), m.ctx)
+	w := NewWorker(len(m.Workers))
 	m.Workers = append(m.Workers, w)
+	go w.run(m.ctx)
 	return w
 }
