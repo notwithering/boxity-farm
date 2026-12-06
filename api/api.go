@@ -123,12 +123,18 @@ func do(req *http.Request) (*http.Response, error) {
 	}
 
 	var errData struct {
+		Code  string `json:"code"`
 		Error string `json:"error"`
 	}
 	if json.Unmarshal(body, &errData) == nil && errData.Error != "" {
+		if errData.Code != "" {
+			return resp, fmt.Errorf("%s: %s", errData.Code, errData.Error)
+		}
+
 		return resp, errors.New(errData.Error)
 	}
-	return resp, fmt.Errorf("%s: %d", resp.Status, resp.StatusCode)
+
+	return resp, fmt.Errorf("%d: %s", resp.StatusCode, resp.Status)
 }
 
 func parse[T any](resp *http.Response) (T, error) {
