@@ -106,7 +106,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case "start_farm":
 			for _, worker := range selectedWorkers() {
 				go func() {
-					if err := worker.StartFarming(); err != nil {
+					if err := worker.StartAdFarming(); err != nil {
 						if errors.Is(err, farm.ErrAlreadyFarming) {
 							return
 						}

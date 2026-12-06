@@ -2,7 +2,6 @@ package farm
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"main/api"
 	"time"
@@ -106,64 +105,6 @@ func (w *Worker) User() api.User {
 		res <- s.User
 	}
 	return <-res
-}
-
-var ErrAlreadyFarming = errors.New("already farming")
-
-func (w *Worker) StartFarming() error {
-	claimed := make(chan bool, 1)
-
-	w.Cmds <- func(s *State) {
-		if s.Farming {
-			claimed <- false
-			return
-		}
-		s.Farming = true
-		claimed <- true
-	}
-
-	if !<-claimed {
-		return ErrAlreadyFarming
-	}
-
-	defer func() {
-		select {
-		case w.Cmds <- func(s *State) {
-			s.Farming = false
-		}:
-		case <-w.Context().Context.Done():
-		}
-	}()
-
-	return w.farmLoop()
-}
-
-func (w *Worker) farmLoop() error {
-	defer w.SetStatus(WorkerStatusIdle)
-
-	for {
-		select {
-		case <-w.Context().Context.Done():
-			return nil
-		default:
-			w.SetStatus(WorkerStatusWatching)
-
-			claimData, err := w.Reward()
-			if err != nil {
-				return err
-			}
-
-			if claimData.RemainingToday <= 0 {
-				break
-			}
-
-			w.SetStatus(WorkerStatusWaiting)
-
-			if w.sleep(time.Until(claimData.NextAt) + 500*time.Millisecond) {
-				return nil
-			}
-		}
-	}
 }
 
 func (w *Worker) sleep(d time.Duration) bool {
