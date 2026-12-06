@@ -48,7 +48,7 @@ const (
 
 var limiter = rate.NewLimiter(rate.Every(500*time.Millisecond), 30)
 
-func do(req *http.Request) (*http.Response, error) {
+func doWithBackoff(req *http.Request) (*http.Response, error) {
 	ctx := req.Context()
 	backoff := time.Second
 
@@ -65,37 +65,18 @@ func do(req *http.Request) (*http.Response, error) {
 			req.Body = body
 		}
 
-		resp, err := client.Do(req)
+		resp, err := do(req)
 		if err != nil {
+			if resp.StatusCode == http.StatusTooManyRequests && attempt < maxAttempts {
+				wait := retryAfter(resp, backoff)
+				if ctxSleep(ctx, wait) {
+					return nil, ctx.Err()
+				}
+				backoff *= 2
+				continue
+			}
 			return nil, err
 		}
-
-		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-			return resp, nil
-		}
-
-		body, readErr := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-		resp.Body.Close()
-		if readErr != nil {
-			return nil, readErr
-		}
-
-		if resp.StatusCode == http.StatusTooManyRequests && attempt < maxAttempts {
-			wait := retryAfter(resp, backoff)
-			if ctxSleep(ctx, wait) {
-				return nil, ctx.Err()
-			}
-			backoff *= 2
-			continue
-		}
-
-		var errData struct {
-			Error string `json:"error"`
-		}
-		if json.Unmarshal(body, &errData) == nil && errData.Error != "" {
-			return nil, errors.New(errData.Error)
-		}
-		return nil, fmt.Errorf("%s: %d", resp.Status, resp.StatusCode)
 	}
 }
 
@@ -125,10 +106,35 @@ func retryAfter(resp *http.Response, fallback time.Duration) time.Duration {
 	return half + time.Duration(rand.Int63n(int64(half)))
 }
 
+func do(req *http.Request) (*http.Response, error) {
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+
+	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		return resp, nil
+	}
+
+	body, readErr := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	resp.Body.Close()
+	if readErr != nil {
+		return resp, readErr
+	}
+
+	var errData struct {
+		Error string `json:"error"`
+	}
+	if json.Unmarshal(body, &errData) == nil && errData.Error != "" {
+		return resp, errors.New(errData.Error)
+	}
+	return resp, fmt.Errorf("%s: %d", resp.Status, resp.StatusCode)
+}
+
 func doAndParse[T any](req *http.Request) (T, error) {
 	var zero T
 
-	resp, err := do(req)
+	resp, err := doWithBackoff(req)
 	if err != nil {
 		return zero, err
 	}
