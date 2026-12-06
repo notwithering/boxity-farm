@@ -40,6 +40,7 @@ func NewHandler(manager *farm.Manager) *Handler {
 type page struct {
 	Errors  []error
 	Workers []pageWorker
+	Total   pageWorker
 }
 
 type pageWorker struct {
@@ -178,13 +179,16 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	for _, w := range h.manager.Workers {
 		user := w.User()
+		bux := w.Bux()
 
 		data.Workers = append(data.Workers, pageWorker{
 			Username: user.Username,
 			Image:    user.ProfilePicture,
-			Bux:      w.Bux(),
+			Bux:      bux,
 			Status:   w.Status(),
 		})
+
+		data.Total.Bux += bux
 	}
 
 	err := indexTmpl.Execute(w, data)
