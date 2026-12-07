@@ -3,6 +3,7 @@ package farm
 import "context"
 
 type Manager struct {
+	nextId  int
 	ctx     context.Context
 	Workers []*Worker
 }
@@ -14,10 +15,20 @@ func NewManager(ctx context.Context) *Manager {
 }
 
 func (m *Manager) NewWorker() *Worker {
-	w := NewWorker(len(m.Workers), m.ctx)
+	w := NewWorker(m.nextId, m.ctx)
+	m.nextId++
 	m.Workers = append(m.Workers, w)
 	go w.run()
 	return w
+}
+
+func (m *Manager) RemoveWorker(id int) {
+	for i, worker := range m.Workers {
+		if worker.ID == id {
+			m.Workers = append(m.Workers[:i], m.Workers[i+1:]...)
+			break
+		}
+	}
 }
 
 func (m *Manager) Transfer(src, dst, amount int) error {

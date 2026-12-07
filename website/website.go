@@ -165,6 +165,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					h.error(err)
 				}
 			}
+		case "remove":
+			for _, worker := range selectedWorkers() {
+				h.manager.RemoveWorker(worker.ID)
+			}
 		default:
 			h.error(fmt.Errorf("unknown action: %s", action))
 		}
