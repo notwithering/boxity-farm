@@ -20,7 +20,6 @@ type Worker struct {
 
 	ctx      api.Context
 	user     api.User
-	bux      int
 	loggedIn bool
 	status   uint8
 	farming  bool
@@ -54,24 +53,6 @@ func (w *Worker) run() {
 			}
 		}
 	}
-}
-
-func (w *Worker) Bux() int {
-	w.mu.RLock()
-	defer w.mu.RUnlock()
-	return w.bux
-}
-
-func (w *Worker) SetBux(n int) {
-	w.mu.Lock()
-	w.bux = n
-	w.mu.Unlock()
-}
-
-func (w *Worker) AddBux(n int) {
-	w.mu.Lock()
-	w.bux += n
-	w.mu.Unlock()
 }
 
 func (w *Worker) Context() api.Context {
@@ -145,7 +126,10 @@ func (w *Worker) Reward() (api.RewardClaimData, error) {
 		return api.RewardClaimData{}, err
 	}
 
-	w.SetBux(claimData.Bux)
+	w.mu.Lock()
+	w.user.Bux = claimData.Bux
+	w.mu.Unlock()
+
 	return claimData, nil
 }
 
@@ -162,7 +146,10 @@ func (w *Worker) AcceptTrade(id string) error {
 		return err
 	}
 
-	w.AddBux(trade.SenderBux)
+	w.mu.Lock()
+	w.user.Bux = w.user.Bux + trade.SenderBux - trade.ReceiverBux
+	w.mu.Unlock()
+
 	return nil
 }
 
@@ -174,7 +161,6 @@ func (w *Worker) Update() error {
 
 	w.mu.Lock()
 	w.user = user
-	w.bux = user.Bux
 	w.mu.Unlock()
 
 	return nil

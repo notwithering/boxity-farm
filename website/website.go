@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
-	"main/api"
 	"main/farm"
 	"net/http"
 	"strconv"
@@ -125,39 +124,33 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 
-			var trades []api.Trade
-			var senders []*farm.Worker
+			var dstWorker *farm.Worker
 
-			for _, worker := range selectedWorkers() {
-				if strings.ToLower(worker.User().Username) == recipient {
+			for _, worker := range h.manager.Workers {
+				if worker.User().Username == recipient {
+					dstWorker = worker
+					break
+				}
+			}
+
+			for _, srcWorker := range selectedWorkers() {
+				if strings.ToLower(srcWorker.User().Username) == recipient {
 					continue
 				}
 
-				workerBux := worker.Bux()
-				if amount > workerBux {
-					amount = workerBux
-				}
+				if dstWorker != nil {
+					h.manager.Transfer(srcWorker.ID, dstWorker.ID, amount)
+				} else {
+					srcUser := srcWorker.User()
 
-				trade, err := worker.SendBux(recipient, amount)
-				if err != nil {
-					h.error(err)
-				}
-
-				trades = append(trades, trade)
-				senders = append(senders, worker)
-			}
-
-			for _, worker := range h.manager.Workers {
-				if strings.ToLower(worker.User().Username) == recipient {
-					for i, trade := range trades {
-						if err := worker.AcceptTrade(trade.ID); err != nil {
-							h.error(err)
-						}
-
-						senders[i].AddBux(-amount)
+					if amount > srcUser.Bux {
+						amount = srcUser.Bux
 					}
 
-					break
+					_, err := srcWorker.SendBux(recipient, amount)
+					if err != nil {
+						h.error(err)
+					}
 				}
 			}
 		case "clear_errors":
@@ -183,7 +176,6 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	for _, w := range h.manager.Workers {
 		user := w.User()
-		bux := w.Bux()
 
 		profilePicture := user.ProfilePicture
 		if !strings.Contains(profilePicture, "://") {
@@ -193,11 +185,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		data.Workers = append(data.Workers, pageWorker{
 			Image:    profilePicture,
 			Username: user.Username,
-			Bux:      bux,
+			Bux:      user.Bux,
 			Status:   w.Status(),
 		})
 
-		data.Total.Bux += bux
+		data.Total.Bux += user.Bux
 	}
 
 	err := indexTmpl.Execute(w, data)

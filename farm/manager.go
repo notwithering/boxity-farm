@@ -19,3 +19,26 @@ func (m *Manager) NewWorker() *Worker {
 	go w.run()
 	return w
 }
+
+func (m *Manager) Transfer(src, dst, amount int) error {
+	srcWorker := m.Workers[src]
+	srcUser := srcWorker.User()
+
+	dstWorker := m.Workers[dst]
+	dstUser := dstWorker.User()
+
+	if amount > srcUser.Bux {
+		amount = srcUser.Bux
+	}
+
+	trade, err := srcWorker.SendBux(dstUser.Username, amount)
+	if err != nil {
+		return err
+	}
+
+	if err := dstWorker.AcceptTrade(trade.ID); err != nil {
+		return err
+	}
+
+	return nil
+}
