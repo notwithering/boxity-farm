@@ -40,5 +40,9 @@ func (m *Manager) Transfer(src, dst, amount int) error {
 		return err
 	}
 
+	srcWorker.mu.Lock()
+	srcWorker.user.Bux -= amount
+	srcWorker.mu.Unlock()
+
 	return nil
 }

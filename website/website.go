@@ -127,7 +127,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			var dstWorker *farm.Worker
 
 			for _, worker := range h.manager.Workers {
-				if worker.User().Username == recipient {
+				if strings.ToLower(worker.User().Username) == recipient {
 					dstWorker = worker
 					break
 				}
@@ -139,7 +139,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 
 				if dstWorker != nil {
-					h.manager.Transfer(srcWorker.ID, dstWorker.ID, amount)
+					if err := h.manager.Transfer(srcWorker.ID, dstWorker.ID, amount); err != nil {
+						h.error(err)
+					}
 				} else {
 					srcUser := srcWorker.User()
 
