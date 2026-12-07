@@ -185,7 +185,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 		profilePicture := user.ProfilePicture
 		if !strings.Contains(profilePicture, "://") {
-			profilePicture = "https://static.bloxity.io" + profilePicture // for some reason static.boxity.io/pfps/s0.png doesnt exist
+			profilePicture = "https://static.bloxity.io/img" + profilePicture
 		}
 
 		data.Workers = append(data.Workers, pageWorker{
