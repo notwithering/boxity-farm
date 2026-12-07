@@ -67,7 +67,7 @@ func doWithBackoff(req *http.Request) (*http.Response, error) {
 
 		resp, err := do(req)
 		if err == nil {
-			return resp, nil // success: stop looping
+			return resp, nil
 		}
 
 		if resp != nil && resp.StatusCode == http.StatusTooManyRequests && attempt < maxAttempts {
@@ -125,15 +125,18 @@ func do(req *http.Request) (*http.Response, error) {
 	}
 
 	var errData struct {
-		Code  string `json:"code"`
-		Error string `json:"error"`
+		Code    string `json:"code"`
+		Error   string `json:"error"`
+		Message string `json:"message"`
 	}
-	if json.Unmarshal(body, &errData) == nil && errData.Error != "" {
-		if errData.Code != "" {
+	if json.Unmarshal(body, &errData) == nil {
+		if errData.Code != "" && errData.Error != "" && errData.Message != "" {
+			return resp, fmt.Errorf("%s: %s: %s", errData.Code, errData.Error, errData.Message)
+		} else if errData.Code != "" && errData.Error != "" {
 			return resp, fmt.Errorf("%s: %s", errData.Code, errData.Error)
+		} else if errData.Error != "" {
+			return resp, errors.New(errData.Error)
 		}
-
-		return resp, errors.New(errData.Error)
 	}
 
 	return resp, fmt.Errorf("%d: %s", resp.StatusCode, resp.Status)
