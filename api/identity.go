@@ -8,22 +8,28 @@ import (
 )
 
 type User struct {
-	ID               string   `json:"_id"`
-	Username         string   `json:"username"`
-	ProfilePicture   string   `json:"pfp"`
-	Country          string   `json:"country"`
-	HideFlag         bool     `json:"hideFlag"`
-	About            string   `json:"about"`
-	SocialLinks      []string `json:"socialLinks"`
-	FollowersCount   int      `json:"followersCount"`
-	FollowingCount   int      `json:"followingCount"`
-	ConnectionsCount int      `json:"connectionsCount"`
+	ID             string `json:"_id"`
+	Username       string `json:"username"`
+	ProfilePicture string `json:"pfp"`
+	Country        string `json:"country"`
+	HideFlag       bool   `json:"hideFlag"`
+	About          string `json:"about"`
+	// SocialLinks       `json:"socialLinks"`
+	FollowersCount   int `json:"followersCount"`
+	FollowingCount   int `json:"followingCount"`
+	ConnectionsCount int `json:"connectionsCount"`
 	// Stats
 	// Streak
 	// LevelRewards
-	Bux       int       `json:"bux"`
-	Gems      int       `json:"gems"`
-	CreatedAt time.Time `json:"createdAt"`
+	Bux               int       `json:"bux"`
+	Gems              int       `json:"gems"`
+	CreatedAt         time.Time `json:"createdAt"`
+	AccountKind       string    `json:"accountKind"`
+	Banned            bool      `json:"banned"`
+	IsFollowing       bool      `json:"isFollowing"`
+	IsFriend          bool      `json:"isFriend"`
+	HasPendingRequest bool      `json:"hasPendingRequest"`
+	IsBlocked         bool      `json:"isBlocked"`
 	// Pass
 }
 

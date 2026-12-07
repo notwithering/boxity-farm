@@ -165,3 +165,17 @@ func (w *Worker) AcceptTrade(id string) error {
 	w.AddBux(trade.SenderBux)
 	return nil
 }
+
+func (w *Worker) Update() error {
+	user, err := api.GetUserMe(w.Context())
+	if err != nil {
+		return err
+	}
+
+	w.mu.Lock()
+	w.user = user
+	w.bux = user.Bux
+	w.mu.Unlock()
+
+	return nil
+}

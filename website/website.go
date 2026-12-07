@@ -164,6 +164,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			h.mutex.Lock()
 			h.errors = []error{}
 			h.mutex.Unlock()
+		case "update":
+			for _, worker := range selectedWorkers() {
+				if err := worker.Update(); err != nil {
+					h.error(err)
+				}
+			}
 		default:
 			h.error(fmt.Errorf("unknown action: %s", action))
 		}
@@ -179,9 +185,14 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		user := w.User()
 		bux := w.Bux()
 
+		profilePicture := user.ProfilePicture
+		if !strings.Contains(profilePicture, "://") {
+			profilePicture = "https://static.bloxity.io" + profilePicture // for some reason static.boxity.io/pfps/s0.png doesnt exist
+		}
+
 		data.Workers = append(data.Workers, pageWorker{
+			Image:    profilePicture,
 			Username: user.Username,
-			Image:    user.ProfilePicture,
 			Bux:      bux,
 			Status:   w.Status(),
 		})
