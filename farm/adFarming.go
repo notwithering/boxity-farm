@@ -8,28 +8,20 @@ import (
 var ErrAlreadyFarming = errors.New("already farming")
 
 func (w *Worker) StartAdFarming() error {
-	claimed := make(chan bool, 1)
-
-	w.Cmds <- func(s *State) {
-		if s.Farming {
-			claimed <- false
-			return
-		}
-		s.Farming = true
-		claimed <- true
+	w.mu.RLock()
+	if w.farming {
+		return nil
 	}
+	w.mu.RUnlock()
 
-	if !<-claimed {
-		return ErrAlreadyFarming
-	}
+	w.mu.Lock()
+	w.farming = true
+	w.mu.Unlock()
 
 	defer func() {
-		select {
-		case w.Cmds <- func(s *State) {
-			s.Farming = false
-		}:
-		case <-w.Context().Context.Done():
-		}
+		w.mu.Lock()
+		w.farming = true
+		w.mu.Unlock()
 	}()
 
 	return w.adFarmLoop()

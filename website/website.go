@@ -154,9 +154,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 							h.error(err)
 						}
 
-						senders[i].Cmds <- func(s *farm.State) {
-							s.Bux -= amount
-						}
+						senders[i].AddBux(-amount)
 					}
 
 					break

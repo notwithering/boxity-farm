@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"main/api"
+	"sync"
 	"time"
 )
 
@@ -14,36 +15,37 @@ const (
 )
 
 type Worker struct {
-	ID   int
-	Cmds chan func(*State)
+	ID int
+	mu sync.RWMutex
+
+	ctx      api.Context
+	user     api.User
+	bux      int
+	loggedIn bool
+	status   uint8
+	farming  bool
 }
 
-type State struct {
-	Ctx      api.Context
-	User     api.User
-	Bux      int
-	LoggedIn bool
-	Status   uint8
-	Farming  bool
-}
-
-func NewWorker(id int) *Worker {
+func NewWorker(id int, ctx context.Context) *Worker {
 	return &Worker{
-		ID:   id,
-		Cmds: make(chan func(*State)),
-	}
-}
-
-func (w *Worker) run(ctx context.Context) {
-	s := &State{
-		Ctx: api.Context{
+		ID: id,
+		ctx: api.Context{
 			Context: ctx,
 		},
 	}
+}
 
-	go func() {
-		for range time.Tick(13 * time.Minute) {
-			if !s.LoggedIn {
+func (w *Worker) run() {
+	for {
+		select {
+		case <-w.Context().Context.Done():
+			return
+		case <-time.Tick(13 * time.Minute):
+			w.mu.RLock()
+			loggedIn := w.loggedIn
+			w.mu.RUnlock()
+
+			if !loggedIn {
 				continue
 			}
 
@@ -51,60 +53,49 @@ func (w *Worker) run(ctx context.Context) {
 				w.log(err)
 			}
 		}
-	}()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case fn := <-w.Cmds:
-			fn(s)
-		}
 	}
 }
 
 func (w *Worker) Bux() int {
-	res := make(chan int, 1)
-	w.Cmds <- func(s *State) {
-		res <- s.Bux
-	}
-	return <-res
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	return w.bux
 }
 
 func (w *Worker) SetBux(n int) {
-	w.Cmds <- func(s *State) {
-		s.Bux = n
-	}
+	w.mu.Lock()
+	w.bux = n
+	w.mu.Unlock()
+}
+
+func (w *Worker) AddBux(n int) {
+	w.mu.Lock()
+	w.bux += n
+	w.mu.Unlock()
 }
 
 func (w *Worker) Context() api.Context {
-	res := make(chan api.Context, 1)
-	w.Cmds <- func(s *State) {
-		res <- s.Ctx
-	}
-	return <-res
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	return w.ctx
 }
 
 func (w *Worker) Status() uint8 {
-	res := make(chan uint8, 1)
-	w.Cmds <- func(s *State) {
-		res <- s.Status
-	}
-	return <-res
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	return w.status
 }
 
 func (w *Worker) SetStatus(status uint8) {
-	w.Cmds <- func(s *State) {
-		s.Status = status
-	}
+	w.mu.Lock()
+	w.status = status
+	w.mu.Unlock()
 }
 
 func (w *Worker) User() api.User {
-	res := make(chan api.User, 1)
-	w.Cmds <- func(s *State) {
-		res <- s.User
-	}
-	return <-res
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	return w.user
 }
 
 func (w *Worker) sleep(d time.Duration) bool {
@@ -127,14 +118,14 @@ func (w *Worker) Login() error {
 		return err
 	}
 
-	w.Cmds <- func(s *State) {
-		if data.Session != "" {
-			s.Ctx.Session = data.Session
-		}
-		s.Ctx.AccessToken = data.Principal.AccessToken
-		s.User = data.Principal.User
-		s.LoggedIn = true
+	w.mu.Lock()
+	if data.Session != "" {
+		w.ctx.Session = data.Session
 	}
+	w.ctx.AccessToken = data.Principal.AccessToken
+	w.user = data.Principal.User
+	w.loggedIn = true
+	w.mu.Unlock()
 
 	return nil
 }
@@ -171,8 +162,6 @@ func (w *Worker) AcceptTrade(id string) error {
 		return err
 	}
 
-	w.Cmds <- func(s *State) {
-		s.Bux += trade.SenderBux
-	}
+	w.AddBux(trade.SenderBux)
 	return nil
 }
