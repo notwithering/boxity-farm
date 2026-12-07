@@ -10,6 +10,7 @@ var ErrAlreadyFarming = errors.New("already farming")
 func (w *Worker) StartAdFarming() error {
 	w.mu.RLock()
 	if w.farming {
+		w.mu.RUnlock()
 		return nil
 	}
 	w.mu.RUnlock()
