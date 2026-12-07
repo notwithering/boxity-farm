@@ -1,10 +1,31 @@
 <!doctype html>
-<html style="zoom: 200%;">
+<html lang="en" style="zoom: 200%;">
 	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<title>bloxity gem farm</title>
 	</head>
 
 	<body>
+		{{ if gt (len .Errors) 0 }}
+			<section>
+				<h1>errors</h1>
+
+				<ul style="color: red;">
+					{{ range .Errors }}
+						<li>{{ . }}</li>
+					{{ end }}
+				</ul>
+
+				<form action="/" method="post">
+					<button type="submit" name="action" value="clear_errors">
+						clear errors
+					</button>
+				</form>
+			</section>
+		{{ end }}
+
+
 		<section>
 			<h1>workers</h1>
 
@@ -16,6 +37,7 @@
 								<input
 									type="checkbox"
 									id="select-all-workers"
+									aria-label="select all workers"
 								/>
 
 								<script>
@@ -49,12 +71,14 @@
 										type="checkbox"
 										name="worker"
 										value="{{ $i }}"
+										aria-label="select {{ $worker.Username }}"
 									/>
 								</td>
 								<td>
 									<img
 										height="24"
 										src="{{ $worker.Image }}"
+										alt="headshot of {{ $worker.Username }}'s avatar"
 									/>
 								</td>
 								<td>
@@ -70,6 +94,8 @@
 										watching ad
 									{{ else if eq $worker.Status 2 }}
 										waiting for ad
+									{{ else }}
+										unknown
 									{{ end }}
 								</td>
 							</tr>
@@ -80,6 +106,7 @@
 						<tr>
 							<th colspan="3" align="right">total bux</th>
 							<th>{{ .Total.Bux }}</th>
+							<th></th>
 						</tr>
 					</tfoot>
 				</table>
@@ -130,26 +157,6 @@
 					update
 				</button>
 			</form>
-		</section>
-
-		<section>
-			<h1>errors</h1>
-
-			{{ if gt (len .Errors) 0 }}
-				<ul style="color: red;">
-					{{ range .Errors }}
-						<li>{{ . }}</li>
-					{{ end }}
-				</ul>
-
-				<form action="/" method="post">
-					<button type="submit" name="action" value="clear_errors">
-						clear errors
-					</button>
-				</form>
-			{{ else }}
-				<p style="color: green;">no errors</p>
-			{{ end }}
 		</section>
 	</body>
 </html>
