@@ -102,7 +102,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					h.error(err)
 				}
 			}
-		case "start_farm":
+		case "start_ad_farm":
 			for _, worker := range selectedWorkers() {
 				go func() {
 					if err := h.manager.AdFarm(worker); err != nil {
@@ -110,9 +110,17 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					}
 				}()
 			}
-		case "stop_farm":
+		case "stop_ad_farm":
 			h.error(errors.New("not impl"))
 			return
+		case "start_mission_farm":
+			for _, worker := range selectedWorkers() {
+				go func() {
+					if err := h.manager.MissionFarm(worker); err != nil {
+						h.error(err)
+					}
+				}()
+			}
 		case "transfer":
 			recipient := strings.ToLower(r.FormValue("transfer_recipient"))
 			amount, _ := strconv.Atoi(r.FormValue("transfer_amount"))

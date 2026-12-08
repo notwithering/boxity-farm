@@ -35,3 +35,51 @@ func GetUser(ctx Context, username string) (User, error) {
 
 	return parse[User](resp)
 }
+
+func FollowUser(ctx Context, userID string) error {
+	req, err := newRequestWithContext(ctx.Context, http.MethodPost, "/v1/social/follow/"+userID, nil)
+	if err != nil {
+		return err
+	}
+
+	ctx.addContext(req)
+
+	_, err = doWithBackoff(req)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func FriendRequestUser(ctx Context, userID string) error {
+	req, err := newRequestWithContext(ctx.Context, http.MethodPost, "/v1/social/connections/request/"+userID, nil)
+	if err != nil {
+		return err
+	}
+
+	ctx.addContext(req)
+
+	_, err = doWithBackoff(req)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func FriendAcceptUser(ctx Context, userID string) error {
+	req, err := newRequestWithContext(ctx.Context, http.MethodPost, "/v1/social/connections/accept/"+userID, nil)
+	if err != nil {
+		return err
+	}
+
+	ctx.addContext(req)
+
+	_, err = doWithBackoff(req)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}

@@ -57,3 +57,11 @@ func (m *Manager) Transfer(src, dst, amount int) error {
 
 	return nil
 }
+
+func (m *Manager) GetWorker(id int) *Worker {
+	return m.Workers[id]
+}
+
+func (m *Manager) NumWorkers() int {
+	return len(m.Workers)
+}

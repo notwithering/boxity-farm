@@ -18,6 +18,9 @@ type Worker struct {
 
 	adFarming    bool
 	adFarmStatus uint8
+
+	missionFarming    bool
+	missionFarmStatus uint8
 }
 
 func NewWorker(id int, ctx context.Context) *Worker {
@@ -148,3 +151,39 @@ func (w *Worker) Update() error {
 
 	return nil
 }
+
+func (w *Worker) FollowUser(userId string) error {
+	err := api.FollowUser(w.Context(), userId)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (w *Worker) FriendRequestUser(userId string) error {
+	err := api.FriendRequestUser(w.Context(), userId)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (w *Worker) FriendAcceptUser(userId string) error {
+	err := api.FriendAcceptUser(w.Context(), userId)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+//func (w *Worker) ClaimMission(missionId string) error {
+//	err := api.ClaimMission(w.Context(), missionId)
+//	if err != nil {
+//		return err
+//	}
+//
+//	return nil
+//}
