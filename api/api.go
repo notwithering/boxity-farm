@@ -92,20 +92,18 @@ func ctxSleep(ctx context.Context, d time.Duration) bool {
 	}
 }
 
+const maxRetryWait = time.Minute
+
 func retryAfter(resp *http.Response, fallback time.Duration) time.Duration {
+	d := fallback/2 + time.Duration(rand.Int63n(int64(fallback/2)))
 	if v := resp.Header.Get("Retry-After"); v != "" {
 		if secs, err := strconv.Atoi(v); err == nil {
-			return time.Duration(secs) * time.Second
-		}
-		if t, err := http.ParseTime(v); err == nil {
-			if d := time.Until(t); d > 0 {
-				return d
-			}
+			d = time.Duration(secs) * time.Second
+		} else if t, err := http.ParseTime(v); err == nil {
+			d = max(time.Until(t), 0)
 		}
 	}
-
-	half := fallback / 2
-	return half + time.Duration(rand.Int63n(int64(half)))
+	return min(d, maxRetryWait)
 }
 
 func do(req *http.Request) (*http.Response, error) {
