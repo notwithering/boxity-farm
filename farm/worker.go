@@ -179,11 +179,15 @@ func (w *Worker) FriendAcceptUser(userId string) error {
 	return nil
 }
 
-//func (w *Worker) ClaimMission(missionId string) error {
-//	err := api.ClaimMission(w.Context(), missionId)
-//	if err != nil {
-//		return err
-//	}
-//
-//	return nil
-//}
+func (w *Worker) ClaimMission(missionId string) (api.ClaimMissionData, error) {
+	claim, err := api.ClaimMission(w.Context(), missionId)
+	if err != nil {
+		return api.ClaimMissionData{}, err
+	}
+
+	w.mu.Lock()
+	w.user.Bux = claim.NewBux
+	w.mu.Unlock()
+
+	return claim, nil
+}

@@ -67,14 +67,9 @@ poll:
 		}
 	}
 
-	claim, err := api.ClaimMission(w.Context(), followFriendMission)
-	if err != nil {
+	if _, err := w.ClaimMission(followFriendMission); err != nil {
 		return err
 	}
-
-	w.mu.Lock()
-	w.user.Bux = claim.NewBux
-	w.mu.Unlock()
 
 	return nil
 	//doto add a friend
