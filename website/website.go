@@ -43,10 +43,11 @@ type page struct {
 }
 
 type pageWorker struct {
-	Username     string
-	Image        string
-	Bux          int
-	AdFarmStatus uint8
+	Username          string
+	Image             string
+	Bux               int
+	AdFarmStatus      uint8
+	MissionFarmStatus uint8
 }
 
 func (h *Handler) error(e error) {
@@ -194,10 +195,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 
 		data.Workers = append(data.Workers, pageWorker{
-			Image:        profilePicture,
-			Username:     user.Username,
-			Bux:          user.Bux,
-			AdFarmStatus: w.AdFarmStatus(),
+			Image:             profilePicture,
+			Username:          user.Username,
+			Bux:               user.Bux,
+			AdFarmStatus:      w.AdFarmStatus(),
+			MissionFarmStatus: w.MissionFarmStatus(),
 		})
 
 		data.Total.Bux += user.Bux

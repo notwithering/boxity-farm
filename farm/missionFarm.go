@@ -3,76 +3,146 @@ package farm
 import (
 	"errors"
 	"main/api"
+	"maps"
+	"regexp"
+	"slices"
+	"strconv"
+	"sync"
 	"time"
 )
 
+var errNotApplicable = errors.New("not applicable")
+
+var missionFuncs = map[*regexp.Regexp]func(*Manager, *Worker, []string) error{
+	regexp.MustCompile(`follow-(\d+)-people`): func(m *Manager, w *Worker, matches []string) error {
+		if len(matches) != 2 {
+			return errNotApplicable
+		}
+
+		numPeople, _ := strconv.Atoi(matches[1])
+		targets := m.workersAfter(w.ID, numPeople)
+		if len(targets) < numPeople {
+			return errNotApplicable
+		}
+
+		for _, target := range targets {
+			if err := w.FollowUser(target.User().ID); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	},
+}
+
 const (
-	addFriendMission    string = "6a0616b7266167017e42e8d1"
-	followFriendSlug    string = "follow-3-people"
-	followFriendMission string = "6a0616b7266167017e42e8d1"
+	MissionFarmStatusNotRunning uint8 = iota
+	MissionFarmStatusRunning
 )
 
-var users = []string{"6b13642f66404dc851c72d9d", "6af6146cb609bb3e6c62b8fd", "6afc6b2a89a812ab83e1d350"}
-
 func (m *Manager) MissionFarm(w *Worker) error {
-	w.mu.RLock()
-	if w.missionFarming {
-		w.mu.RUnlock()
+	w.mu.Lock()
+	if w.missionFarmStatus != MissionFarmStatusNotRunning {
+		w.mu.Unlock()
 		return nil
 	}
-	w.mu.RUnlock()
-
-	w.mu.Lock()
-	w.missionFarming = true
+	w.missionFarmStatus = MissionFarmStatusRunning
 	w.mu.Unlock()
 
 	defer func() {
-		w.mu.Lock()
-		w.missionFarming = true
-		w.mu.Unlock()
+		w.setMissionFarmStatus(MissionFarmStatusNotRunning)
 	}()
 
-	return m.missionFarmLoop(w)
+	return m.missionFarm(w)
 }
 
-func (m *Manager) missionFarmLoop(w *Worker) error {
-	numWorkers := m.NumWorkers()
-	if numWorkers <= 3 {
-		return errors.New("not enough workers: needs over 3")
-	}
-
-	for i := range 3 {
-		nextWorker, ok := m.GetWorker((w.ID + i + 1) % numWorkers)
-		if !ok {
-			return errors.New("worker doesnt exist")
-		}
-
-		err := w.FollowUser(nextWorker.User().ID)
-		if err != nil {
-			return err
-		}
-	}
-
-poll:
-	for range time.Tick(time.Second) {
-		missions, err := api.GetMissions(w.Context())
-		if err != nil {
-			return err
-		}
-
-		for _, mission := range missions.Weekly {
-			if mission.Slug == followFriendSlug && mission.Completed {
-				break poll
-			}
-		}
-	}
-
-	if _, err := w.ClaimMission(followFriendMission); err != nil {
+func (m *Manager) missionFarm(w *Worker) error {
+	missions, err := w.getMissionsFlat()
+	if err != nil {
 		return err
 	}
 
-	return nil
-	//doto add a friend
+	var (
+		mu      sync.Mutex
+		pending = map[string]struct{}{}
+	)
+
+	drop := func(id string) {
+		mu.Lock()
+		delete(pending, id)
+		mu.Unlock()
+	}
+
+	for _, mission := range missions {
+		if mission.Completed {
+			continue
+		}
+
+		for regex, fn := range missionFuncs {
+			matches := regex.FindStringSubmatch(mission.Slug)
+			if len(matches) == 0 {
+				continue
+			}
+
+			mu.Lock()
+			pending[mission.ID] = struct{}{}
+			mu.Unlock()
+
+			go func() {
+				if err := fn(m, w, matches); err != nil {
+					if !errors.Is(err, errNotApplicable) {
+						w.log(err)
+					}
+					drop(mission.ID)
+				}
+			}()
+
+			break
+		}
+	}
+
+	ticker := time.NewTicker(3 * time.Second)
+	defer ticker.Stop()
+
+	for {
+		mu.Lock()
+		remaining := len(pending)
+		mu.Unlock()
+		if remaining == 0 {
+			return nil
+		}
+
+		select {
+		case <-m.ctx.Done():
+			return nil
+		case <-ticker.C:
+			missions, err := w.getMissionsFlat()
+			if err != nil {
+				return err
+			}
+
+			for _, mission := range missions {
+				mu.Lock()
+				_, tracked := pending[mission.ID]
+				mu.Unlock()
+				if !tracked {
+					continue
+				}
+
+				if mission.Claimed {
+					drop(mission.ID)
+					continue
+				}
+
+				if mission.Completed {
+					if _, err := w.ClaimMission(mission.ID); err != nil {
+						return err
+					}
+					drop(mission.ID)
+				}
+			}
+		}
+	}
 }
 
 func (w *Worker) MissionFarmStatus() uint8 {
@@ -81,8 +151,49 @@ func (w *Worker) MissionFarmStatus() uint8 {
 	return w.missionFarmStatus
 }
 
-func (w *Worker) SetMissionFarmStatus(status uint8) {
+func (w *Worker) setMissionFarmStatus(status uint8) {
 	w.mu.Lock()
 	w.missionFarmStatus = status
 	w.mu.Unlock()
+}
+
+func (w *Worker) getMissionsFlat() ([]api.Mission, error) {
+	missions, err := api.GetMissions(w.Context())
+	if err != nil {
+		return nil, err
+	}
+
+	var flat []api.Mission
+
+	flat = append(flat, missions.Daily...)
+	flat = append(flat, missions.Weekly...)
+	flat = append(flat, missions.Seasonal...)
+
+	return flat, nil
+}
+
+func (m *Manager) workersAfter(id, n int) []*Worker {
+	if n <= 0 {
+		return nil
+	}
+
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	ids := slices.Sorted(maps.Keys(m.workers))
+
+	i, _ := slices.BinarySearch(ids, id)
+	if i < len(ids) && ids[i] == id {
+		ids = slices.Delete(ids, i, i+1)
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+
+	n = min(n, len(ids))
+	out := make([]*Worker, n)
+	for k := range out {
+		out[k] = m.workers[ids[(i+k)%len(ids)]]
+	}
+	return out
 }

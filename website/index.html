@@ -56,10 +56,11 @@
 										});
 								</script>
 							</th>
-							<th>pfp</th>
+							<th></th>
 							<th>username</th>
 							<th>bux</th>
 							<th>ad farm status</th>
+							<th>mission farm status</th>
 						</tr>
 					</thead>
 
@@ -94,6 +95,15 @@
 										watching ad
 									{{ else if eq $worker.AdFarmStatus 2 }}
 										waiting for ad
+									{{ else }}
+										unknown
+									{{ end }}
+								</td>
+								<td>
+									{{ if eq $worker.MissionFarmStatus 0 }}
+										not running
+									{{ else if eq $worker.MissionFarmStatus 1 }}
+										running
 									{{ else }}
 										unknown
 									{{ end }}

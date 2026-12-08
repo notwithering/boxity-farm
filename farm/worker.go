@@ -19,7 +19,6 @@ type Worker struct {
 	adFarming    bool
 	adFarmStatus uint8
 
-	missionFarming    bool
 	missionFarmStatus uint8
 }
 
@@ -190,4 +189,13 @@ func (w *Worker) ClaimMission(missionId string) (api.ClaimMissionData, error) {
 	w.mu.Unlock()
 
 	return claim, nil
+}
+
+func (w *Worker) GetMissions() (api.Missions, error) {
+	missions, err := api.GetMissions(w.Context())
+	if err != nil {
+		return api.Missions{}, err
+	}
+
+	return missions, nil
 }
