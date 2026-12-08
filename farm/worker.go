@@ -8,21 +8,16 @@ import (
 	"time"
 )
 
-const (
-	WorkerStatusIdle uint8 = iota
-	WorkerStatusWatching
-	WorkerStatusWaiting
-)
-
 type Worker struct {
 	ID int
-	mu sync.RWMutex
 
+	mu       sync.RWMutex
 	ctx      api.Context
 	user     api.User
 	loggedIn bool
-	status   uint8
-	farming  bool
+
+	adFarming    bool
+	adFarmStatus uint8
 }
 
 func NewWorker(id int, ctx context.Context) *Worker {
@@ -59,18 +54,6 @@ func (w *Worker) Context() api.Context {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
 	return w.ctx
-}
-
-func (w *Worker) Status() uint8 {
-	w.mu.RLock()
-	defer w.mu.RUnlock()
-	return w.status
-}
-
-func (w *Worker) SetStatus(status uint8) {
-	w.mu.Lock()
-	w.status = status
-	w.mu.Unlock()
 }
 
 func (w *Worker) User() api.User {

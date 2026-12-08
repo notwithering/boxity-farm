@@ -43,10 +43,10 @@ type page struct {
 }
 
 type pageWorker struct {
-	Username string
-	Image    string
-	Bux      int
-	Status   uint8
+	Username     string
+	Image        string
+	Bux          int
+	AdFarmStatus uint8
 }
 
 func (h *Handler) error(e error) {
@@ -105,10 +105,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case "start_farm":
 			for _, worker := range selectedWorkers() {
 				go func() {
-					if err := worker.StartAdFarming(); err != nil {
-						if errors.Is(err, farm.ErrAlreadyFarming) {
-							return
-						}
+					if err := h.manager.AdFarm(worker); err != nil {
 						h.error(err)
 					}
 				}()
@@ -189,10 +186,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 
 		data.Workers = append(data.Workers, pageWorker{
-			Image:    profilePicture,
-			Username: user.Username,
-			Bux:      user.Bux,
-			Status:   w.Status(),
+			Image:        profilePicture,
+			Username:     user.Username,
+			Bux:          user.Bux,
+			AdFarmStatus: w.AdFarmStatus(),
 		})
 
 		data.Total.Bux += user.Bux

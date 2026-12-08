@@ -59,7 +59,7 @@
 							<th>pfp</th>
 							<th>username</th>
 							<th>bux</th>
-							<th>status</th>
+							<th>ad farm status</th>
 						</tr>
 					</thead>
 
@@ -88,11 +88,11 @@
 									{{ $worker.Bux }}
 								</td>
 								<td>
-									{{ if eq $worker.Status 0 }}
+									{{ if eq $worker.AdFarmStatus 0 }}
 										idle
-									{{ else if eq $worker.Status 1 }}
+									{{ else if eq $worker.AdFarmStatus 1 }}
 										watching ad
-									{{ else if eq $worker.Status 2 }}
+									{{ else if eq $worker.AdFarmStatus 2 }}
 										waiting for ad
 									{{ else }}
 										unknown
@@ -126,10 +126,10 @@
 				<br />
 
 				<button type="submit" name="action" value="start_farm">
-					start
+					start ad farm
 				</button>
 				<button type="submit" name="action" value="stop_farm">
-					stop
+					stop ad farm
 				</button>
 
 				<br />
