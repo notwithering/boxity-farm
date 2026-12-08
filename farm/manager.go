@@ -1,41 +1,96 @@
 package farm
 
-import "context"
+import (
+	"context"
+	"errors"
+	"fmt"
+	"iter"
+	"maps"
+	"slices"
+	"sync"
+)
 
 type Manager struct {
-	nextId  int
+	mu      sync.RWMutex
+	nextID  int
 	ctx     context.Context
-	Workers []*Worker
+	workers map[int]*Worker
 }
 
 func NewManager(ctx context.Context) *Manager {
 	return &Manager{
-		ctx: ctx,
+		ctx:     ctx,
+		workers: make(map[int]*Worker),
 	}
 }
 
 func (m *Manager) NewWorker() *Worker {
-	w := NewWorker(m.nextId, m.ctx)
-	m.nextId++
-	m.Workers = append(m.Workers, w)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	w := NewWorker(m.nextID, m.ctx) // TODO: make child ctx
+	m.nextID++
+	m.workers[w.ID] = w
 	go w.run()
 	return w
 }
 
 func (m *Manager) RemoveWorker(id int) {
-	for i, worker := range m.Workers {
-		if worker.ID == id {
-			m.Workers = append(m.Workers[:i], m.Workers[i+1:]...)
-			break
+	m.mu.Lock()
+	delete(m.workers, id)
+	m.mu.Unlock()
+	// FIXME: cant cancel worker ctx; leaks
+}
+
+func (m *Manager) GetWorker(id int) (*Worker, bool) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	w, ok := m.workers[id]
+	return w, ok
+}
+
+func (m *Manager) NumWorkers() int {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return len(m.workers)
+}
+
+func (m *Manager) Workers() iter.Seq[*Worker] {
+	return func(yield func(*Worker) bool) {
+		m.mu.RLock()
+		ids := slices.Sorted(maps.Keys(m.workers))
+		snapshot := make([]*Worker, len(ids))
+		for i, id := range ids {
+			snapshot[i] = m.workers[id]
+		}
+		m.mu.RUnlock()
+
+		for _, w := range snapshot {
+			if !yield(w) {
+				return
+			}
 		}
 	}
 }
 
 func (m *Manager) Transfer(src, dst, amount int) error {
-	srcWorker := m.Workers[src]
-	srcUser := srcWorker.User()
+	if amount <= 0 {
+		return errors.New("amount must be positive")
+	}
+	if src == dst {
+		return errors.New("cannot transfer to self")
+	}
 
-	dstWorker := m.Workers[dst]
+	srcWorker, ok := m.GetWorker(src)
+	if !ok {
+		return fmt.Errorf("source worker %d not found", src)
+	}
+	dstWorker, ok := m.GetWorker(dst)
+	if !ok {
+		return fmt.Errorf("destination worker %d not found", dst)
+	}
+
+	srcUser := srcWorker.User()
 	dstUser := dstWorker.User()
 
 	if amount > srcUser.Bux {
@@ -48,6 +103,7 @@ func (m *Manager) Transfer(src, dst, amount int) error {
 	}
 
 	if err := dstWorker.AcceptTrade(trade.ID); err != nil {
+		// TODO: cancel trade
 		return err
 	}
 
@@ -56,12 +112,4 @@ func (m *Manager) Transfer(src, dst, amount int) error {
 	srcWorker.mu.Unlock()
 
 	return nil
-}
-
-func (m *Manager) GetWorker(id int) *Worker {
-	return m.Workers[id]
-}
-
-func (m *Manager) NumWorkers() int {
-	return len(m.Workers)
 }

@@ -80,11 +80,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					continue
 				}
 
-				if workerId >= len(h.manager.Workers) {
+				worker, ok := h.manager.GetWorker(workerId)
+				if !ok {
 					continue
 				}
 
-				worker := h.manager.Workers[workerId]
 				arr = append(arr, worker)
 			}
 
@@ -131,7 +131,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 			var dstWorker *farm.Worker
 
-			for _, worker := range h.manager.Workers {
+			for worker := range h.manager.Workers() {
 				if strings.ToLower(worker.User().Username) == recipient {
 					dstWorker = worker
 					break
@@ -185,7 +185,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Errors: h.errors,
 	}
 
-	for _, w := range h.manager.Workers {
+	for w := range h.manager.Workers() {
 		user := w.User()
 
 		profilePicture := user.ProfilePicture

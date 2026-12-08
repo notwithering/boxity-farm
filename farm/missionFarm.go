@@ -42,7 +42,10 @@ func (m *Manager) missionFarmLoop(w *Worker) error {
 	}
 
 	for i := range 3 {
-		nextWorker := m.GetWorker((w.ID + i + 1) % numWorkers)
+		nextWorker, ok := m.GetWorker((w.ID + i + 1) % numWorkers)
+		if !ok {
+			return errors.New("worker doesnt exist")
+		}
 
 		err := w.FollowUser(nextWorker.User().ID)
 		if err != nil {
