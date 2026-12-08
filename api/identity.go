@@ -10,7 +10,10 @@ import (
 type User struct {
 	ID             string `json:"_id"`
 	Username       string `json:"username"`
+	DisplayName    string `json:"displayName"`
 	ProfilePicture string `json:"pfp"`
+	ClanTag        string `json:"clanTag"`
+	ClanColor      string `json:"clanColor"`
 	Country        string `json:"country"`
 	HideFlag       bool   `json:"hideFlag"`
 	About          string `json:"about"`
@@ -31,6 +34,8 @@ type User struct {
 	HasPendingRequest bool      `json:"hasPendingRequest"`
 	IsBlocked         bool      `json:"isBlocked"`
 	// Pass
+	Email     string    `json:"email"`
+	LastLogin time.Time `json:"lastLogin"`
 }
 
 type Principal struct {

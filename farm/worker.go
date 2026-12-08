@@ -89,7 +89,13 @@ func (w *Worker) Login() error {
 		w.ctx.Session = data.Session
 	}
 	w.ctx.AccessToken = data.Principal.AccessToken
-	w.user = data.Principal.User
+	w.user.CreatedAt = data.Principal.User.CreatedAt
+	w.user.DisplayName = data.Principal.User.DisplayName
+	w.user.Email = data.Principal.User.Email
+	w.user.LastLogin = data.Principal.User.LastLogin
+	w.user.ProfilePicture = data.Principal.User.ProfilePicture
+	w.user.Username = data.Principal.User.Username
+	w.user.ID = data.Principal.User.ID
 	w.loggedIn = true
 	w.mu.Unlock()
 
@@ -145,7 +151,21 @@ func (w *Worker) Update() error {
 	}
 
 	w.mu.Lock()
-	w.user = user
+	w.user.ID = user.ID
+	w.user.Username = user.Username
+	w.user.DisplayName = user.DisplayName
+	w.user.ProfilePicture = user.ProfilePicture
+	w.user.ClanTag = user.ClanTag
+	w.user.ClanColor = user.ClanColor
+	w.user.Country = user.Country
+	w.user.HideFlag = user.HideFlag
+	w.user.About = user.About
+	w.user.FollowersCount = user.FollowersCount
+	w.user.FollowingCount = user.FollowingCount
+	w.user.ConnectionsCount = user.ConnectionsCount
+	w.user.Bux = user.Bux
+	w.user.Gems = user.Gems
+	w.user.CreatedAt = user.CreatedAt
 	w.mu.Unlock()
 
 	return nil
