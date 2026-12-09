@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"main/api"
 	"maps"
-	"regexp"
+	"path"
 	"slices"
 	"strconv"
 	"sync"
@@ -14,15 +14,10 @@ import (
 
 var errNotApplicable = errors.New("not applicable")
 
-var missionFuncs = map[*regexp.Regexp]func(m *Manager, w *Worker, matches []string) error{
-	regexp.MustCompile(`follow-(\d+)-people`): func(m *Manager, w *Worker, matches []string) error {
-		if len(matches) != 2 {
-			return errNotApplicable
-		}
-
-		numPeople, _ := strconv.Atoi(matches[1])
-		targets := m.workersAfter(w.ID, numPeople)
-		if len(targets) < numPeople {
+var missionFuncs = map[string]func(m *Manager, w *Worker, num int) error{
+	"follow-*-people": func(m *Manager, w *Worker, num int) error {
+		targets := m.workersAfter(w.ID, num)
+		if len(targets) < num {
 			return errNotApplicable
 		}
 
@@ -34,14 +29,9 @@ var missionFuncs = map[*regexp.Regexp]func(m *Manager, w *Worker, matches []stri
 
 		return nil
 	},
-	regexp.MustCompile(`add-(\d+)-friend`): func(m *Manager, w *Worker, matches []string) error {
-		if len(matches) != 2 {
-			return errNotApplicable
-		}
-
-		numPeople, _ := strconv.Atoi(matches[1])
-		targets := m.workersAfter(w.ID, numPeople)
-		if len(targets) < numPeople {
+	"add-*-friend": func(m *Manager, w *Worker, num int) error {
+		targets := m.workersAfter(w.ID, num)
+		if len(targets) < num {
 			return errNotApplicable
 		}
 
@@ -53,23 +43,15 @@ var missionFuncs = map[*regexp.Regexp]func(m *Manager, w *Worker, matches []stri
 
 		return nil
 	},
-	regexp.MustCompile(`send-(\d+)-messages`): func(m *Manager, w *Worker, matches []string) error {
-		if len(matches) != 2 {
-			fmt.Println("1")
+	"send-*-messages": func(m *Manager, w *Worker, num int) error {
+		targets := m.workersAfter(w.ID, 1)
+		if len(targets) < 1 {
 			return errNotApplicable
 		}
+		target := targets[0]
 
-		numPeople, _ := strconv.Atoi(matches[1])
-		targets := m.workersAfter(w.ID, numPeople)
-		if len(targets) < numPeople {
-			fmt.Println("2")
-			return errNotApplicable
-		}
-
-		for i, target := range targets {
-			fmt.Println("3")
+		for i := range num {
 			if _, err := w.NewMessage(target.User().ID, strconv.Itoa(i+1)); err != nil {
-				fmt.Println("3 err")
 				return err
 			}
 		}
@@ -121,9 +103,10 @@ func (m *Manager) missionFarm(w *Worker) error {
 			continue
 		}
 
-		for regex, fn := range missionFuncs {
-			matches := regex.FindStringSubmatch(mission.Slug)
-			if len(matches) == 0 {
+		for pattern, fn := range missionFuncs {
+
+			matched, _ := path.Match(pattern, mission.Slug)
+			if !matched {
 				continue
 			}
 
@@ -132,7 +115,8 @@ func (m *Manager) missionFarm(w *Worker) error {
 			mu.Unlock()
 
 			go func() {
-				if err := fn(m, w, matches); err != nil {
+				fmt.Println(mission.Target)
+				if err := fn(m, w, mission.Target); err != nil {
 					if !errors.Is(err, errNotApplicable) {
 						w.log(err)
 					}
