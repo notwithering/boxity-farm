@@ -43,6 +43,7 @@ type page struct {
 }
 
 type pageWorker struct {
+	ID                int
 	Username          string
 	Image             string
 	Bux               int
@@ -195,6 +196,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 
 		data.Workers = append(data.Workers, pageWorker{
+			ID:                w.ID,
 			Image:             profilePicture,
 			Username:          user.Username,
 			Bux:               user.Bux,

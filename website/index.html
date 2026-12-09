@@ -65,44 +65,44 @@
 					</thead>
 
 					<tbody>
-						{{ range $i, $worker := .Workers }}
+						{{ range .Workers }}
 							<tr>
 								<td>
 									<input
 										type="checkbox"
 										name="worker"
-										value="{{ $i }}"
-										aria-label="select {{ $worker.Username }}"
+										value="{{ .ID }}"
+										aria-label="select {{ .Username }}"
 									/>
 								</td>
 								<td>
 									<img
 										height="24"
-										src="{{ $worker.Image }}"
-										alt="headshot of {{ $worker.Username }}'s avatar"
+										src="{{ .Image }}"
+										alt="headshot of {{ .Username }}'s avatar"
 									/>
 								</td>
 								<td>
-									{{ $worker.Username }}
+									{{ .Username }}
 								</td>
 								<td>
-									{{ $worker.Bux }}
+									{{ .Bux }}
 								</td>
 								<td>
-									{{ if eq $worker.AdFarmStatus 0 }}
+									{{ if eq .AdFarmStatus 0 }}
 										idle
-									{{ else if eq $worker.AdFarmStatus 1 }}
+									{{ else if eq .AdFarmStatus 1 }}
 										watching ad
-									{{ else if eq $worker.AdFarmStatus 2 }}
+									{{ else if eq .AdFarmStatus 2 }}
 										waiting for ad
 									{{ else }}
 										unknown
 									{{ end }}
 								</td>
 								<td>
-									{{ if eq $worker.MissionFarmStatus 0 }}
+									{{ if eq .MissionFarmStatus 0 }}
 										not running
-									{{ else if eq $worker.MissionFarmStatus 1 }}
+									{{ else if eq .MissionFarmStatus 1 }}
 										running
 									{{ else }}
 										unknown
