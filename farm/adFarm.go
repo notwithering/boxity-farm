@@ -11,24 +11,31 @@ const (
 )
 
 func (m *Manager) AdFarm(w *Worker) error {
-	w.mu.RLock()
-	if w.adFarming {
-		w.mu.RUnlock()
+	w.mu.Lock()
+	if w.adFarmStatus != AdFarmStatusIdle {
+		w.mu.Unlock()
 		return nil
 	}
-	w.mu.RUnlock()
+	w.adFarmStatus = AdFarmStatusWatching
+	w.mu.Unlock()
 
-	defer w.SetAdFarmStatus(AdFarmStatusIdle)
+	defer w.setAdFarmStatus(AdFarmStatusIdle)
 
 	for {
 		select {
 		case <-w.Context().Context.Done():
-			return nil
+			return w.Context().Context.Err()
 		default:
-			w.SetAdFarmStatus(AdFarmStatusWatching)
+			w.setAdFarmStatus(AdFarmStatusWatching)
 
 			claimData, err := w.Reward()
 			if err != nil {
+				if err.Error() == "That ad is no longer claimable" {
+					continue
+				}
+				if err.Error() == "No ad rewards left today" {
+					break
+				}
 				return err
 			}
 
@@ -36,7 +43,7 @@ func (m *Manager) AdFarm(w *Worker) error {
 				break
 			}
 
-			w.SetAdFarmStatus(AdFarmStatusWaiting)
+			w.setAdFarmStatus(AdFarmStatusWaiting)
 
 			if w.sleep(time.Until(claimData.NextAt) + 500*time.Millisecond) {
 				return nil
@@ -51,7 +58,7 @@ func (w *Worker) AdFarmStatus() uint8 {
 	return w.adFarmStatus
 }
 
-func (w *Worker) SetAdFarmStatus(status uint8) {
+func (w *Worker) setAdFarmStatus(status uint8) {
 	w.mu.Lock()
 	w.adFarmStatus = status
 	w.mu.Unlock()

@@ -16,9 +16,7 @@ type Worker struct {
 	user     api.User
 	loggedIn bool
 
-	adFarming    bool
-	adFarmStatus uint8
-
+	adFarmStatus      uint8
 	missionFarmStatus uint8
 }
 
