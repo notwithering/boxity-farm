@@ -228,3 +228,7 @@ func (w *Worker) GetMissions() (api.Missions, error) {
 
 	return missions, nil
 }
+
+func (w *Worker) NewMessage(conversationID, content string) (api.Message, error) {
+	return api.MakeMessage(w.Context(), conversationID, content)
+}

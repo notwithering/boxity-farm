@@ -2,6 +2,7 @@ package farm
 
 import (
 	"errors"
+	"fmt"
 	"main/api"
 	"maps"
 	"regexp"
@@ -46,6 +47,29 @@ var missionFuncs = map[*regexp.Regexp]func(m *Manager, w *Worker, matches []stri
 
 		for _, target := range targets {
 			if err := m.Connect(w.ID, target.ID); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	},
+	regexp.MustCompile(`send-(\d+)-messages`): func(m *Manager, w *Worker, matches []string) error {
+		if len(matches) != 2 {
+			fmt.Println("1")
+			return errNotApplicable
+		}
+
+		numPeople, _ := strconv.Atoi(matches[1])
+		targets := m.workersAfter(w.ID, numPeople)
+		if len(targets) < numPeople {
+			fmt.Println("2")
+			return errNotApplicable
+		}
+
+		for i, target := range targets {
+			fmt.Println("3")
+			if _, err := w.NewMessage(target.User().ID, strconv.Itoa(i+1)); err != nil {
+				fmt.Println("3 err")
 				return err
 			}
 		}

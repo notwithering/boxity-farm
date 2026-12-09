@@ -111,3 +111,36 @@ func ConnectionAccept(ctx Context, requestID string) error {
 
 	return nil
 }
+
+type Message struct {
+	SenderID    string `json:"senderId"`
+	ReceiverID  string `json:"receiverId"`
+	Content     string `json:"content"`
+	MessageType string `json:"messageType"`
+	// "gameInvite": {
+	//   "status": "pending"
+	// },
+	Mentions  []string  `json:"mentions"`
+	Read      bool      `json:"read"`
+	ID        string    `json:"_id"`
+	CreatedAt time.Time `json:"createdAt"`
+	// __v       int    `json:"__v"`
+	// replyTo   string    `json:"replyTo"`
+}
+
+func MakeMessage(ctx Context, conversationID, content string) (Message, error) {
+	req, err := newRequestWithContext(ctx.Context, http.MethodPost, "/v1/social/messages/"+conversationID, []byte("{\"content\": \""+content+"\"}"))
+	if err != nil {
+		return Message{}, err
+	}
+
+	ctx.addContext(req)
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := doWithBackoff(req)
+	if err != nil {
+		return Message{}, err
+	}
+
+	return parse[Message](resp)
+}
