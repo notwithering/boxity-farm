@@ -2,14 +2,12 @@ package farm
 
 import (
 	"errors"
-	"fmt"
 	"main/api"
 	"maps"
 	"path"
 	"slices"
 	"strconv"
 	"sync"
-	"time"
 )
 
 var errNotApplicable = errors.New("not applicable")
@@ -87,16 +85,7 @@ func (m *Manager) missionFarm(w *Worker) error {
 		return err
 	}
 
-	var (
-		mu      sync.Mutex
-		pending = map[string]struct{}{}
-	)
-
-	drop := func(id string) {
-		mu.Lock()
-		delete(pending, id)
-		mu.Unlock()
-	}
+	var wg sync.WaitGroup
 
 	for _, mission := range missions {
 		if mission.Completed {
@@ -104,72 +93,43 @@ func (m *Manager) missionFarm(w *Worker) error {
 		}
 
 		for pattern, fn := range missionFuncs {
-
 			matched, _ := path.Match(pattern, mission.Slug)
 			if !matched {
 				continue
 			}
 
-			mu.Lock()
-			pending[mission.ID] = struct{}{}
-			mu.Unlock()
-
-			go func() {
-				fmt.Println(mission.Target)
+			wg.Go(func() {
 				if err := fn(m, w, mission.Target); err != nil {
 					if !errors.Is(err, errNotApplicable) {
 						w.log(err)
 					}
-					drop(mission.ID)
 				}
-			}()
+			})
 
 			break
 		}
 	}
 
-	ticker := time.NewTicker(3 * time.Second)
-	defer ticker.Stop()
+	wg.Wait()
 
-	for {
-		mu.Lock()
-		remaining := len(pending)
-		mu.Unlock()
-		if remaining == 0 {
-			return nil
+	missions, err = w.getMissionsFlat()
+	if err != nil {
+		return err
+	}
+
+	for _, mission := range missions {
+		if mission.Claimed {
+			continue
 		}
 
-		select {
-		case <-m.ctx.Done():
-			return nil
-		case <-ticker.C:
-			missions, err := w.getMissionsFlat()
-			if err != nil {
+		if mission.Completed {
+			if _, err := w.ClaimMission(mission.ID); err != nil {
 				return err
-			}
-
-			for _, mission := range missions {
-				mu.Lock()
-				_, tracked := pending[mission.ID]
-				mu.Unlock()
-				if !tracked {
-					continue
-				}
-
-				if mission.Claimed {
-					drop(mission.ID)
-					continue
-				}
-
-				if mission.Completed {
-					if _, err := w.ClaimMission(mission.ID); err != nil {
-						return err
-					}
-					drop(mission.ID)
-				}
 			}
 		}
 	}
+
+	return nil
 }
 
 func (w *Worker) MissionFarmStatus() uint8 {
