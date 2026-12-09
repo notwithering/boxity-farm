@@ -13,7 +13,7 @@ import (
 
 var errNotApplicable = errors.New("not applicable")
 
-var missionFuncs = map[*regexp.Regexp]func(*Manager, *Worker, []string) error{
+var missionFuncs = map[*regexp.Regexp]func(m *Manager, w *Worker, matches []string) error{
 	regexp.MustCompile(`follow-(\d+)-people`): func(m *Manager, w *Worker, matches []string) error {
 		if len(matches) != 2 {
 			return errNotApplicable
@@ -27,6 +27,25 @@ var missionFuncs = map[*regexp.Regexp]func(*Manager, *Worker, []string) error{
 
 		for _, target := range targets {
 			if err := w.FollowUser(target.User().ID); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	},
+	regexp.MustCompile(`add-(\d+)-friend`): func(m *Manager, w *Worker, matches []string) error {
+		if len(matches) != 2 {
+			return errNotApplicable
+		}
+
+		numPeople, _ := strconv.Atoi(matches[1])
+		targets := m.workersAfter(w.ID, numPeople)
+		if len(targets) < numPeople {
+			return errNotApplicable
+		}
+
+		for _, target := range targets {
+			if err := m.Connect(w.ID, target.ID); err != nil {
 				return err
 			}
 		}

@@ -113,3 +113,38 @@ func (m *Manager) Transfer(src, dst, amount int) error {
 
 	return nil
 }
+
+func (m *Manager) Connect(src, dst int) error {
+	if src == dst {
+		return errors.New("cannot connection request self")
+	}
+
+	srcWorker, ok := m.GetWorker(src)
+	if !ok {
+		return fmt.Errorf("source worker %d not found", src)
+	}
+	dstWorker, ok := m.GetWorker(dst)
+	if !ok {
+		return fmt.Errorf("destination worker %d not found", dst)
+	}
+
+	dstUser := dstWorker.User()
+
+	if err := srcWorker.ConnectionRequestUser(dstUser.ID); err != nil {
+		return err
+	}
+
+	reqs, err := dstWorker.GetConnectionRequests()
+	if err != nil {
+		return err
+	}
+
+	for _, request := range reqs.Incoming {
+		if err := dstWorker.ConnectionAccept(request.ID); err != nil {
+			// TODO: cancel request
+			return err
+		}
+	}
+
+	return nil
+}

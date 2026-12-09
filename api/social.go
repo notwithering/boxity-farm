@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"time"
 )
 
 func GetUserMe(ctx Context) (User, error) {
@@ -52,7 +53,34 @@ func FollowUser(ctx Context, userID string) error {
 	return nil
 }
 
-func FriendRequestUser(ctx Context, userID string) error {
+type ConnectionRequest struct {
+	ID        string    `json:"_id"`
+	User      User      `json:"user"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+type ConnectionRequestList struct {
+	Incoming []ConnectionRequest `json:"incoming"`
+	Outgoing []ConnectionRequest `json:"outgoing"`
+}
+
+func GetConnectionRequests(ctx Context) (ConnectionRequestList, error) {
+	req, err := newRequestWithContext(ctx.Context, http.MethodGet, "/v1/social/connections/requests", nil)
+	if err != nil {
+		return ConnectionRequestList{}, err
+	}
+
+	ctx.addContext(req)
+
+	resp, err := doWithBackoff(req)
+	if err != nil {
+		return ConnectionRequestList{}, err
+	}
+
+	return parse[ConnectionRequestList](resp)
+}
+
+func ConnectionRequestUser(ctx Context, userID string) error {
 	req, err := newRequestWithContext(ctx.Context, http.MethodPost, "/v1/social/connections/request/"+userID, nil)
 	if err != nil {
 		return err
@@ -68,8 +96,8 @@ func FriendRequestUser(ctx Context, userID string) error {
 	return nil
 }
 
-func FriendAcceptUser(ctx Context, userID string) error {
-	req, err := newRequestWithContext(ctx.Context, http.MethodPost, "/v1/social/connections/accept/"+userID, nil)
+func ConnectionAccept(ctx Context, requestID string) error {
+	req, err := newRequestWithContext(ctx.Context, http.MethodPost, "/v1/social/connections/accept/"+requestID, nil)
 	if err != nil {
 		return err
 	}

@@ -180,8 +180,17 @@ func (w *Worker) FollowUser(userId string) error {
 	return nil
 }
 
-func (w *Worker) FriendRequestUser(userId string) error {
-	err := api.FriendRequestUser(w.Context(), userId)
+func (w *Worker) GetConnectionRequests() (api.ConnectionRequestList, error) {
+	reqs, err := api.GetConnectionRequests(w.Context())
+	if err != nil {
+		return api.ConnectionRequestList{}, err
+	}
+
+	return reqs, nil
+}
+
+func (w *Worker) ConnectionRequestUser(userId string) error {
+	err := api.ConnectionRequestUser(w.Context(), userId)
 	if err != nil {
 		return err
 	}
@@ -189,8 +198,8 @@ func (w *Worker) FriendRequestUser(userId string) error {
 	return nil
 }
 
-func (w *Worker) FriendAcceptUser(userId string) error {
-	err := api.FriendAcceptUser(w.Context(), userId)
+func (w *Worker) ConnectionAccept(requestID string) error {
+	err := api.ConnectionAccept(w.Context(), requestID)
 	if err != nil {
 		return err
 	}
