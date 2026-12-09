@@ -176,6 +176,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			for _, worker := range selectedWorkers() {
 				h.manager.RemoveWorker(worker.ID)
 			}
+		case "pressed_enter":
+			h.error(errors.New("dont use enter to submit ok"))
 		default:
 			h.error(fmt.Errorf("unknown action: %s", action))
 		}

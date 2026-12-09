@@ -3,11 +3,11 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<title>bloxity gem farm</title>
+		<title>notwithering/boxity-farm</title>
 	</head>
 
 	<body>
-		{{ if gt (len .Errors) 0 }}
+		{{ if .Errors }}
 			<section>
 				<h1>errors</h1>
 
@@ -30,154 +30,171 @@
 			<h1>workers</h1>
 
 			<form action="/" method="post">
-				<table>
-					<thead>
-						<tr>
-							<th>
-								<input
-									type="checkbox"
-									id="select-all-workers"
-									aria-label="select all workers"
-								/>
-
-								<script>
-									document
-										.getElementById("select-all-workers")
-										.addEventListener("change", (e) => {
-											document
-												.querySelectorAll(
-													'input[name="worker"]',
-												)
-												.forEach(
-													(cb) =>
-														(cb.checked =
-															e.target.checked),
-												);
-										});
-								</script>
-							</th>
-							<th></th>
-							<th>username</th>
-							<th>bux</th>
-							<th>ad farm status</th>
-							<th>mission farm status</th>
-						</tr>
-					</thead>
-
-					<tbody>
-						{{ range .Workers }}
+				{{ if .Workers }}
+					<table>
+						<thead>
 							<tr>
-								<td>
+								<th>
 									<input
 										type="checkbox"
-										name="worker"
-										value="{{ .ID }}"
-										aria-label="select {{ .Username }}"
+										id="select-all-workers"
+										aria-label="select all workers"
 									/>
-								</td>
-								<td>
-									<img
-										height="24"
-										src="{{ .Image }}"
-										alt="headshot of {{ .Username }}'s avatar"
-									/>
-								</td>
-								<td>
-									{{ .Username }}
-								</td>
-								<td>
-									{{ .Bux }}
-								</td>
-								<td>
-									{{ if eq .AdFarmStatus 0 }}
-										idle
-									{{ else if eq .AdFarmStatus 1 }}
-										watching ad
-									{{ else if eq .AdFarmStatus 2 }}
-										waiting for ad
-									{{ else }}
-										unknown
-									{{ end }}
-								</td>
-								<td>
-									{{ if eq .MissionFarmStatus 0 }}
-										not running
-									{{ else if eq .MissionFarmStatus 1 }}
-										running
-									{{ else }}
-										unknown
-									{{ end }}
-								</td>
+
+									<script>
+										document
+											.getElementById(
+												"select-all-workers",
+											)
+											.addEventListener("change", (e) => {
+												document
+													.querySelectorAll(
+														'input[name="worker"]',
+													)
+													.forEach(
+														(cb) =>
+															(cb.checked =
+																e.target.checked),
+													);
+											});
+									</script>
+								</th>
+								<th></th>
+								<th>username</th>
+								<th>bux</th>
+								<th>ad farm status</th>
+								<th>mission farm status</th>
 							</tr>
-						{{ end }}
-					</tbody>
+						</thead>
 
-					<tfoot>
-						<tr>
-							<th colspan="3" align="right">total bux</th>
-							<th>{{ .Total.Bux }}</th>
-							<th></th>
-						</tr>
-					</tfoot>
-				</table>
+						<tbody>
+							{{ range .Workers }}
+								<tr>
+									<td>
+										<input
+											type="checkbox"
+											name="worker"
+											value="{{ .ID }}"
+											aria-label="select {{ .Username }}"
+										/>
+									</td>
+									<td>
+										<img
+											height="24"
+											src="{{ .Image }}"
+											alt=""
+										/>
+									</td>
+									<td>
+										{{ .Username }}
+									</td>
+									<td>
+										{{ .Bux }}
+									</td>
+									<td>
+										{{ if eq .AdFarmStatus 0 }}
+											idle
+										{{ else if eq .AdFarmStatus 1 }}
+											watching ad
+										{{ else if eq .AdFarmStatus 2 }}
+											waiting for ad
+										{{ else }}
+											unknown
+										{{ end }}
+									</td>
+									<td>
+										{{ if eq .MissionFarmStatus 0 }}
+											not running
+										{{ else if eq .MissionFarmStatus 1 }}
+											running
+										{{ else }}
+											unknown
+										{{ end }}
+									</td>
+								</tr>
+							{{ end }}
+						</tbody>
 
-				<button type="submit" name="action" value="new_worker">
-					add workers
-				</button>
+						<tfoot>
+							<tr>
+								<th colspan="3" align="right">total bux</th>
+								<th>{{ .Total.Bux }}</th>
+								<th></th>
+							</tr>
+						</tfoot>
+					</table>
+				{{ else }}
+					<p>no workers</p>
+				{{ end }}
 
-				<input
-					type="number"
-					name="new_worker_amount"
-					value="1"
-					min="1"
-					max="99"
-				/>
 
-				<br />
+				<button
+					type="submit"
+					name="action"
+					value="pressed_enter"
+					hidden
+				></button>
 
-				<button type="submit" name="action" value="start_ad_farm">
-					start ad farm
-				</button>
-				<button type="submit" name="action" value="stop_ad_farm">
-					stop ad farm
-				</button>
+				<fieldset>
+					<legend>add workers</legend>
 
-				<br />
+					<label
+						>amount
+						<input
+							type="number"
+							name="new_worker_amount"
+							value="1"
+							min="1"
+							max="99"
+					/></label>
+					<button type="submit" name="action" value="new_worker">
+						add
+					</button>
+				</fieldset>
 
-				<button type="submit" name="action" value="start_mission_farm">
-					start mission farm
-				</button>
+				<fieldset>
+					<legend>farming</legend>
 
-				<br />
+					<button type="submit" name="action" value="start_ad_farm">
+						start ad farm
+					</button>
+					<button
+						type="submit"
+						name="action"
+						value="start_mission_farm"
+					>
+						start mission farm
+					</button>
+				</fieldset>
 
-				<button type="submit" name="action" value="transfer">
-					transfer
-				</button>
+				<fieldset>
+					<legend>transfer</legend>
 
-				<input
-					type="number"
-					name="transfer_amount"
-					placeholder="bux"
-					min="1"
-				/>
+					<label
+						>amount
+						<input type="number" name="transfer_amount" min="1"
+					/></label>
+					<label
+						>to <input type="text" name="transfer_recipient"
+					/></label>
+					<button type="submit" name="action" value="transfer">
+						transfer
+					</button>
+				</fieldset>
 
-				<input
-					type="text"
-					name="transfer_recipient"
-					placeholder="username"
-				/>
+				<fieldset>
+					<legend>manage</legend>
 
-				<br />
-
-				<button type="submit" name="action" value="update">
-					update
-				</button>
-
-				<br />
-
-				<button type="submit" name="action" value="remove">
-					remove
-				</button>
+					<button type="submit" name="action" value="update">
+						update
+					</button>
+					<details>
+						<summary>stuff</summary>
+						<button type="submit" name="action" value="remove">
+							remove
+						</button>
+					</details>
+				</fieldset>
 			</form>
 		</section>
 	</body>
