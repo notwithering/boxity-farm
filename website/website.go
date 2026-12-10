@@ -1,55 +1,54 @@
 package website
 
 import (
-	_ "embed"
+	"cmp"
+	"embed"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"html/template"
+	"io/fs"
 	"main/farm"
 	"net/http"
-	"strconv"
+	"slices"
 	"strings"
 	"sync"
 )
 
-var (
-	//go:embed index.html
-	indexHTML string
-	indexTmpl *template.Template
-)
-
-func init() {
-	var err error
-	indexTmpl, err = template.New("index").Parse(indexHTML)
-	if err != nil {
-		panic(err)
-	}
-}
+//go:embed static
+var staticFiles embed.FS
 
 type Handler struct {
 	mutex   sync.Mutex
 	manager *farm.Manager
 	errors  []error
+	mux     *http.ServeMux
 }
 
 func NewHandler(manager *farm.Manager) *Handler {
-	return &Handler{manager: manager}
+	h := &Handler{manager: manager, mux: http.NewServeMux()}
+
+	root, err := fs.Sub(staticFiles, "static")
+	if err != nil {
+		panic(err)
+	}
+	h.mux.Handle("GET /", http.FileServerFS(root))
+
+	h.mux.HandleFunc("GET /api/state", h.state)
+
+	h.mux.HandleFunc("POST /api/errors/clear", h.action(h.clearErrors))
+	h.mux.HandleFunc("POST /api/workers", h.action(h.newWorkers))
+	h.mux.HandleFunc("POST /api/workers/update", h.action(h.update))
+	h.mux.HandleFunc("POST /api/workers/remove", h.action(h.remove))
+	h.mux.HandleFunc("POST /api/workers/reauth", h.action(h.reauth))
+	h.mux.HandleFunc("POST /api/farm/ad/start", h.action(h.startAdFarm))
+	h.mux.HandleFunc("POST /api/farm/mission/start", h.action(h.startMissionFarm))
+	h.mux.HandleFunc("POST /api/transfer", h.action(h.transfer))
+
+	return h
 }
 
-type page struct {
-	Errors  []error
-	Workers []pageWorker
-	Total   pageWorker
-}
-
-type pageWorker struct {
-	ID                int
-	LoggedIn          bool
-	Username          string
-	Image             string
-	Bux               int
-	AdFarmStatus      uint8
-	MissionFarmStatus uint8
+func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h.mux.ServeHTTP(w, r)
 }
 
 func (h *Handler) error(e error) {
@@ -58,167 +57,216 @@ func (h *Handler) error(e error) {
 	h.mutex.Unlock()
 }
 
-func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/" {
-		http.NotFound(w, r)
-		return
+func (h *Handler) errorStrings() []string {
+	h.mutex.Lock()
+	defer h.mutex.Unlock()
+
+	out := make([]string, len(h.errors))
+	for i, e := range h.errors {
+		out[i] = e.Error()
+	}
+	return out
+}
+
+func (h *Handler) clearErrors(request) {
+	h.mutex.Lock()
+	h.errors = nil
+	h.mutex.Unlock()
+}
+
+type workerJSON struct {
+	ID                int    `json:"id"`
+	LoggedIn          bool   `json:"loggedIn"`
+	Username          string `json:"username"`
+	Image             string `json:"image"`
+	Bux               int    `json:"bux"`
+	AdFarmStatus      uint8  `json:"adFarmStatus"`
+	MissionFarmStatus uint8  `json:"missionFarmStatus"`
+}
+
+type stateJSON struct {
+	Errors   []string     `json:"errors"`
+	Workers  []workerJSON `json:"workers"`
+	TotalBux int          `json:"totalBux"`
+}
+
+func (h *Handler) state(w http.ResponseWriter, r *http.Request) {
+	state := stateJSON{
+		Workers: []workerJSON{},
 	}
 
-	if r.Method == http.MethodPost {
-		defer http.Redirect(w, r, "/", http.StatusSeeOther)
+	h.mutex.Lock()
 
-		if err := r.ParseForm(); err != nil {
-			h.error(err)
-			return
-		}
-		action := r.FormValue("action")
-
-		selectedWorkers := func() []*farm.Worker {
-			workers := r.Form["worker"]
-			var arr []*farm.Worker
-
-			for _, workerIdStr := range workers {
-				workerId, err := strconv.Atoi(workerIdStr)
-				if err != nil {
-					continue
-				}
-
-				worker, ok := h.manager.GetWorker(workerId)
-				if !ok {
-					continue
-				}
-
-				arr = append(arr, worker)
-			}
-
-			return arr
-		}
-
-		switch action {
-		case "new_worker":
-			amount, _ := strconv.Atoi(r.FormValue("new_worker_amount"))
-			amount = max(amount, 1)
-
-			for range amount {
-				w := h.manager.NewWorker()
-				if err := w.Login(); err != nil {
-					h.error(err)
-				}
-			}
-		case "start_ad_farm":
-			for _, worker := range selectedWorkers() {
-				go func() {
-					if err := h.manager.AdFarm(worker); err != nil {
-						h.error(err)
-					}
-				}()
-			}
-		case "stop_ad_farm":
-			h.error(errors.New("not impl"))
-			return
-		case "start_mission_farm":
-			for _, worker := range selectedWorkers() {
-				go func() {
-					if err := h.manager.MissionFarm(worker); err != nil {
-						h.error(err)
-					}
-				}()
-			}
-		case "transfer":
-			recipient := strings.ToLower(r.FormValue("transfer_recipient"))
-			amount, _ := strconv.Atoi(r.FormValue("transfer_amount"))
-			if amount < 1 {
-				h.error(errors.New("amount not good"))
-				return
-			}
-
-			var dstWorker *farm.Worker
-
-			for worker := range h.manager.Workers() {
-				if strings.ToLower(worker.User().Username) == recipient {
-					dstWorker = worker
-					break
-				}
-			}
-
-			for _, srcWorker := range selectedWorkers() {
-				if strings.ToLower(srcWorker.User().Username) == recipient {
-					continue
-				}
-
-				if dstWorker != nil {
-					if err := h.manager.Transfer(srcWorker.ID, dstWorker.ID, amount); err != nil {
-						h.error(err)
-					}
-				} else {
-					srcUser := srcWorker.User()
-
-					if amount > srcUser.Bux {
-						amount = srcUser.Bux
-					}
-
-					_, err := srcWorker.SendBux(recipient, amount)
-					if err != nil {
-						h.error(err)
-					}
-				}
-			}
-		case "clear_errors":
-			h.mutex.Lock()
-			h.errors = []error{}
-			h.mutex.Unlock()
-		case "update":
-			for _, worker := range selectedWorkers() {
-				if err := worker.Update(); err != nil {
-					h.error(err)
-				}
-			}
-		case "remove":
-			for _, worker := range selectedWorkers() {
-				h.manager.RemoveWorker(worker.ID)
-			}
-		case "pressed_enter":
-			h.error(errors.New("dont use enter to submit ok"))
-		case "reauth":
-			for _, worker := range selectedWorkers() {
-				if err := worker.Login(); err != nil {
-					h.error(err)
-				}
-			}
-		default:
-			h.error(fmt.Errorf("unknown action: %s", action))
-		}
-
-		return
+	state.Errors = make([]string, len(h.errors))
+	for i, err := range h.errors {
+		state.Errors[i] = err.Error()
 	}
 
-	data := page{
-		Errors: h.errors,
-	}
+	h.errors = nil
+	h.mutex.Unlock()
 
-	for w := range h.manager.Workers() {
-		user := w.User()
+	for worker := range h.manager.Workers() {
+		user := worker.User()
 
-		profilePicture := user.ProfilePicture
-		if !strings.Contains(profilePicture, "://") {
-			profilePicture = "https://static.bloxity.io/img" + profilePicture
+		image := user.ProfilePicture
+		if image != "" && !strings.Contains(image, "://") {
+			image = "https://static.bloxity.io/img" + image
 		}
 
-		data.Workers = append(data.Workers, pageWorker{
-			ID:                w.ID,
-			LoggedIn:          w.LoggedIn(),
-			Image:             profilePicture,
+		state.Workers = append(state.Workers, workerJSON{
+			ID:                worker.ID,
+			LoggedIn:          worker.LoggedIn(),
 			Username:          user.Username,
+			Image:             image,
 			Bux:               user.Bux,
-			AdFarmStatus:      w.AdFarmStatus(),
-			MissionFarmStatus: w.MissionFarmStatus(),
+			AdFarmStatus:      worker.AdFarmStatus(),
+			MissionFarmStatus: worker.MissionFarmStatus(),
 		})
-
-		data.Total.Bux += user.Bux
+		state.TotalBux += user.Bux
 	}
 
-	err := indexTmpl.Execute(w, data)
-	if err != nil {
-		panic(err)
+	slices.SortFunc(state.Workers, func(a, b workerJSON) int {
+		return cmp.Compare(a.ID, b.ID)
+	})
+
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	if err := json.NewEncoder(w).Encode(state); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+type request struct {
+	Workers   []int  `json:"workers"`
+	Amount    int    `json:"amount"`
+	Recipient string `json:"recipient"`
+}
+
+func (h *Handler) action(fn func(request)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+			http.Error(w, "expected application/json", http.StatusUnsupportedMediaType)
+			return
+		}
+
+		var req request
+		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			h.error(fmt.Errorf("bad request: %w", err))
+		} else {
+			fn(req)
+		}
+
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (h *Handler) selectedWorkers(req request) []*farm.Worker {
+	var workers []*farm.Worker
+	for _, id := range req.Workers {
+		if worker, ok := h.manager.GetWorker(id); ok {
+			workers = append(workers, worker)
+		}
+	}
+	if len(workers) == 0 {
+		h.error(errors.New("select at least one worker"))
+	}
+	return workers
+}
+
+func (h *Handler) newWorkers(req request) {
+	amount := min(max(req.Amount, 1), 99)
+
+	for range amount {
+		w := h.manager.NewWorker()
+		if err := w.Login(); err != nil {
+			h.error(err)
+		}
+	}
+}
+
+func (h *Handler) startAdFarm(req request) {
+	for _, worker := range h.selectedWorkers(req) {
+		go func() {
+			if err := h.manager.AdFarm(worker); err != nil {
+				h.error(err)
+			}
+		}()
+	}
+}
+
+func (h *Handler) startMissionFarm(req request) {
+	for _, worker := range h.selectedWorkers(req) {
+		go func() {
+			if err := h.manager.MissionFarm(worker); err != nil {
+				h.error(err)
+			}
+		}()
+	}
+}
+
+func (h *Handler) transfer(req request) {
+	recipient := strings.ToLower(strings.TrimSpace(req.Recipient))
+	if recipient == "" {
+		h.error(errors.New("enter a recipient"))
+		return
+	}
+	if req.Amount <= 1 {
+		h.error(errors.New("transfer amount <= 0"))
+		return
+	}
+
+	sources := h.selectedWorkers(req)
+
+	var dst *farm.Worker
+	for worker := range h.manager.Workers() {
+		if strings.ToLower(worker.User().Username) == recipient {
+			dst = worker
+			break
+		}
+	}
+
+	for _, src := range sources {
+		if strings.ToLower(src.User().Username) == recipient {
+			continue
+		}
+
+		if dst != nil {
+			if err := h.manager.Transfer(src.ID, dst.ID, req.Amount); err != nil {
+				h.error(err)
+			}
+			continue
+		}
+
+		amount := min(req.Amount, src.User().Bux)
+		if amount <= 0 {
+			continue
+		}
+
+		if _, err := src.SendBux(recipient, amount); err != nil {
+			h.error(err)
+		}
+	}
+}
+
+func (h *Handler) update(req request) {
+	for _, worker := range h.selectedWorkers(req) {
+		if err := worker.Update(); err != nil {
+			h.error(err)
+		}
+	}
+}
+
+func (h *Handler) remove(req request) {
+	for _, worker := range h.selectedWorkers(req) {
+		h.manager.RemoveWorker(worker.ID)
+	}
+}
+
+func (h *Handler) reauth(req request) {
+	for _, worker := range h.selectedWorkers(req) {
+		if err := worker.Login(); err != nil {
+			h.error(err)
+		}
 	}
 }

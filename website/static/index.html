@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en" style="zoom: 200%;">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>notwithering/boxity-farm</title>
+		<script src="app.js"></script>
+		<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+	</head>
+
+	<body x-data="app()" x-init="start()">
+		<template x-if="errors.length">
+			<section role="alert">
+				<h1>errors</h1>
+				<ul style="color: red;">
+					<template x-for="err in errors">
+						<li x-text="err"></li>
+					</template>
+				</ul>
+
+				<button @click="errors = []">clear errors</button>
+			</section>
+		</template>
+
+		<section>
+			<h1>workers</h1>
+
+			<template x-if="loaded && !workers.length">
+				<p>no workers</p>
+			</template>
+
+			<template x-if="workers.length">
+				<table>
+					<thead>
+						<tr>
+							<th>
+								<input
+									type="checkbox"
+									aria-label="select all workers"
+									:checked="selected.length === workers.length"
+									@change="selected = $event.target.checked ? workers.map(w => w.id) : []"
+								/>
+							</th>
+							<th></th>
+							<th>username</th>
+							<th>bux</th>
+							<th>ad farm status</th>
+							<th>mission farm status</th>
+						</tr>
+					</thead>
+
+					<tbody>
+						<template x-for="w in workers" :key="w.id">
+							<tr>
+								<td>
+									<input
+										type="checkbox"
+										:value="w.id"
+										x-model="selected"
+										:aria-label="'select ' + w.username"
+									/>
+								</td>
+
+								<td x-show="w.loggedIn">
+									<img height="24" :src="w.image" alt="" />
+								</td>
+								<td x-show="w.loggedIn" x-text="w.username"></td>
+								<td x-show="w.loggedIn" x-text="w.bux"></td>
+								<td x-show="w.loggedIn" x-text="adStatus(w.adFarmStatus)"></td>
+								<td x-show="w.loggedIn" x-text="missionStatus(w.missionFarmStatus)"></td>
+
+								<td x-show="!w.loggedIn" colspan="5" align="center">not logged in</td>
+							</tr>
+						</template>
+					</tbody>
+
+					<tfoot>
+						<tr>
+							<th colspan="3" align="right">total bux</th>
+							<th x-text="totalBux"></th>
+							<th colspan="2"></th>
+						</tr>
+					</tfoot>
+				</table>
+			</template>
+
+			<fieldset>
+				<legend>add workers</legend>
+				<form @submit.prevent="act('/api/workers', {amount: Number(addAmount)})">
+					<label>
+						amount
+						<input type="number" x-model.number="addAmount" min="1" max="99" />
+					</label>
+					<button>add</button>
+				</form>
+			</fieldset>
+
+			<fieldset>
+				<legend>farming</legend>
+				<button @click="actWithWorkers('/api/farm/ad/start')">start ad farm</button>
+				<button @click="actWithWorkers('/api/farm/mission/start')">start mission farm</button>
+			</fieldset>
+
+			<fieldset>
+				<legend>transfer</legend>
+				<form
+					@submit.prevent="actWithWorkers('/api/transfer', {amount: Number(transfer.amount), recipient: transfer.recipient})"
+				>
+					<label>
+						amount
+						<input type="number" x-model.number="transfer.amount" min="1" required />
+					</label>
+					<label>
+						to
+						<input type="text" x-model="transfer.recipient" required />
+					</label>
+					<button>transfer</button>
+				</form>
+			</fieldset>
+
+			<fieldset>
+				<legend>manage</legend>
+				<button @click="actWithWorkers('/api/workers/update')">update</button>
+				<button @click="actWithWorkers('/api/workers/remove')">remove</button>
+				<button @click="actWithWorkers('/api/workers/reauth')">reauth</button>
+			</fieldset>
+		</section>
+	</body>
+</html>
