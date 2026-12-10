@@ -100,10 +100,12 @@ func (m *Manager) missionFarm(w *Worker) error {
 
 			wg.Go(func() {
 				if err := fn(m, w, mission.Target); err != nil {
-					if !errors.Is(err, errNotApplicable) {
-						w.log(err)
+					if errors.Is(err, errNotApplicable) {
 						return
 					}
+
+					w.log(err)
+					return
 				}
 
 				if _, err := w.ClaimMission(mission.ID); err != nil {
