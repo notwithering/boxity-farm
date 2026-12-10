@@ -78,39 +78,44 @@
 											aria-label="select {{ .Username }}"
 										/>
 									</td>
-									<td>
-										<img
-											height="24"
-											src="{{ .Image }}"
-											alt=""
-										/>
-									</td>
-									<td>
-										{{ .Username }}
-									</td>
-									<td>
-										{{ .Bux }}
-									</td>
-									<td>
-										{{ if eq .AdFarmStatus 0 }}
-											idle
-										{{ else if eq .AdFarmStatus 1 }}
-											watching ad
-										{{ else if eq .AdFarmStatus 2 }}
-											waiting for ad
-										{{ else }}
-											unknown
-										{{ end }}
-									</td>
-									<td>
-										{{ if eq .MissionFarmStatus 0 }}
-											not running
-										{{ else if eq .MissionFarmStatus 1 }}
-											running
-										{{ else }}
-											unknown
-										{{ end }}
-									</td>
+
+									{{ if .LoggedIn }}
+										<td>
+											<img
+												height="24"
+												src="{{ .Image }}"
+												alt=""
+											/>
+										</td>
+										<td>
+											{{ .Username }}
+										</td>
+										<td>
+											{{ .Bux }}
+										</td>
+										<td>
+											{{ if eq .AdFarmStatus 0 }}
+												idle
+											{{ else if eq .AdFarmStatus 1 }}
+												watching ad
+											{{ else if eq .AdFarmStatus 2 }}
+												waiting for ad
+											{{ else }}
+												unknown
+											{{ end }}
+										</td>
+										<td>
+											{{ if eq .MissionFarmStatus 0 }}
+												not running
+											{{ else if eq .MissionFarmStatus 1 }}
+												running
+											{{ else }}
+												unknown
+											{{ end }}
+										</td>
+									{{ else }}
+										not logged in
+									{{ end }}
 								</tr>
 							{{ end }}
 						</tbody>
@@ -119,7 +124,7 @@
 							<tr>
 								<th colspan="3" align="right">total bux</th>
 								<th>{{ .Total.Bux }}</th>
-								<th></th>
+								<th colspan="2"></th>
 							</tr>
 						</tfoot>
 					</table>

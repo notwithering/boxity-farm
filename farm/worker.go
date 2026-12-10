@@ -62,6 +62,12 @@ func (w *Worker) User() api.User {
 	return w.user
 }
 
+func (w *Worker) LoggedIn() bool {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	return w.loggedIn
+}
+
 func (w *Worker) sleep(d time.Duration) bool {
 	select {
 	case <-w.Context().Context.Done():
