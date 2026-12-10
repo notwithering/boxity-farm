@@ -179,6 +179,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		case "pressed_enter":
 			h.error(errors.New("dont use enter to submit ok"))
+		case "reauth":
+			for _, worker := range selectedWorkers() {
+				if err := worker.Login(); err != nil {
+					h.error(err)
+				}
+			}
 		default:
 			h.error(fmt.Errorf("unknown action: %s", action))
 		}
