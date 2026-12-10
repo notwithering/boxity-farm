@@ -102,7 +102,13 @@ func (m *Manager) missionFarm(w *Worker) error {
 				if err := fn(m, w, mission.Target); err != nil {
 					if !errors.Is(err, errNotApplicable) {
 						w.log(err)
+						return
 					}
+				}
+
+				if _, err := w.ClaimMission(mission.ID); err != nil {
+					w.log(err)
+					return
 				}
 			})
 
@@ -111,23 +117,6 @@ func (m *Manager) missionFarm(w *Worker) error {
 	}
 
 	wg.Wait()
-
-	missions, err = w.getMissionsFlat()
-	if err != nil {
-		return err
-	}
-
-	for _, mission := range missions {
-		if mission.Claimed {
-			continue
-		}
-
-		if mission.Completed {
-			if _, err := w.ClaimMission(mission.ID); err != nil {
-				return err
-			}
-		}
-	}
 
 	return nil
 }
