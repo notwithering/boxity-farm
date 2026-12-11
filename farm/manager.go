@@ -91,25 +91,24 @@ func (m *Manager) Transfer(src, dst, amount int) error {
 	}
 
 	srcUser := srcWorker.User()
+	srcUserBux := srcUser.Data().Bux
 	dstUser := dstWorker.User()
 
-	if amount > srcUser.Bux {
-		amount = srcUser.Bux
+	if amount > srcUserBux {
+		amount = srcUserBux
 	}
 
-	trade, err := srcWorker.SendBux(dstUser.Username, amount)
+	trade, err := srcWorker.User().SendBux(dstUser.Data().Username, amount)
 	if err != nil {
 		return err
 	}
 
-	if err := dstWorker.AcceptTrade(trade.ID); err != nil {
+	if err := dstUser.AcceptTrade(trade.ID); err != nil {
 		// TODO: cancel trade
 		return err
 	}
 
-	srcWorker.mu.Lock()
-	srcWorker.user.Bux -= amount
-	srcWorker.mu.Unlock()
+	srcUser.SetBux(srcUserBux - amount)
 
 	return nil
 }
@@ -130,17 +129,17 @@ func (m *Manager) Connect(src, dst int) error {
 
 	dstUser := dstWorker.User()
 
-	if err := srcWorker.ConnectionRequestUser(dstUser.ID); err != nil {
+	if err := srcWorker.User().ConnectionRequestUser(dstUser.Data().ID); err != nil {
 		return err
 	}
 
-	reqs, err := dstWorker.GetConnectionRequests()
+	reqs, err := dstUser.GetConnectionRequests()
 	if err != nil {
 		return err
 	}
 
 	for _, request := range reqs.Incoming {
-		if err := dstWorker.ConnectionAccept(request.ID); err != nil {
+		if err := dstUser.ConnectionAccept(request.ID); err != nil {
 			// TODO: cancel request
 			return err
 		}

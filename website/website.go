@@ -107,22 +107,23 @@ func (h *Handler) state(w http.ResponseWriter, r *http.Request) {
 
 	for worker := range h.manager.Workers() {
 		user := worker.User()
+		data := user.Data()
 
-		image := user.ProfilePicture
+		image := data.ProfilePicture
 		if image != "" && !strings.Contains(image, "://") {
 			image = "https://static.bloxity.io/img" + image
 		}
 
 		state.Workers = append(state.Workers, workerJSON{
 			ID:                worker.ID,
-			LoggedIn:          worker.LoggedIn(),
-			Username:          user.Username,
+			LoggedIn:          user.LoggedIn(),
+			Username:          data.Username,
 			Image:             image,
-			Bux:               user.Bux,
+			Bux:               data.Bux,
 			AdFarmStatus:      worker.AdFarmStatus(),
 			MissionFarmStatus: worker.MissionFarmStatus(),
 		})
-		state.TotalBux += user.Bux
+		state.TotalBux += data.Bux
 	}
 
 	slices.SortFunc(state.Workers, func(a, b workerJSON) int {
@@ -179,7 +180,7 @@ func (h *Handler) newWorkers(req request) {
 
 	for range amount {
 		w := h.manager.NewWorker()
-		if err := w.Login(); err != nil {
+		if err := w.User().Login(); err != nil {
 			h.error(err)
 		}
 	}
@@ -220,14 +221,14 @@ func (h *Handler) transfer(req request) {
 
 	var dst *farm.Worker
 	for worker := range h.manager.Workers() {
-		if strings.ToLower(worker.User().Username) == recipient {
+		if strings.ToLower(worker.User().Data().Username) == recipient {
 			dst = worker
 			break
 		}
 	}
 
 	for _, src := range sources {
-		if strings.ToLower(src.User().Username) == recipient {
+		if strings.ToLower(src.User().Data().Username) == recipient {
 			continue
 		}
 
@@ -238,12 +239,12 @@ func (h *Handler) transfer(req request) {
 			continue
 		}
 
-		amount := min(req.Amount, src.User().Bux)
+		amount := min(req.Amount, src.User().Data().Bux)
 		if amount <= 0 {
 			continue
 		}
 
-		if _, err := src.SendBux(recipient, amount); err != nil {
+		if _, err := src.User().SendBux(recipient, amount); err != nil {
 			h.error(err)
 		}
 	}
@@ -251,7 +252,7 @@ func (h *Handler) transfer(req request) {
 
 func (h *Handler) update(req request) {
 	for _, worker := range h.selectedWorkers(req) {
-		if err := worker.Update(); err != nil {
+		if err := worker.User().Update(); err != nil {
 			h.error(err)
 		}
 	}
@@ -265,7 +266,7 @@ func (h *Handler) remove(req request) {
 
 func (h *Handler) reauth(req request) {
 	for _, worker := range h.selectedWorkers(req) {
-		if err := worker.Login(); err != nil {
+		if err := worker.User().Login(); err != nil {
 			h.error(err)
 		}
 	}

@@ -2,7 +2,7 @@ package farm
 
 import (
 	"errors"
-	"main/api"
+	"main/boxity/api"
 	"maps"
 	"path"
 	"slices"
@@ -20,7 +20,7 @@ var missionFuncs = map[string]func(m *Manager, w *Worker, num int) error{
 		}
 
 		for _, target := range targets {
-			if err := w.FollowUser(target.User().ID); err != nil {
+			if err := w.User().FollowUser(target.User().Data().ID); err != nil {
 				return err
 			}
 		}
@@ -49,7 +49,7 @@ var missionFuncs = map[string]func(m *Manager, w *Worker, num int) error{
 		target := targets[0]
 
 		for i := range num {
-			if _, err := w.NewMessage(target.User().ID, strconv.Itoa(i+1)); err != nil {
+			if _, err := w.User().NewMessage(target.User().Data().ID, strconv.Itoa(i+1)); err != nil {
 				return err
 			}
 		}
@@ -108,7 +108,7 @@ func (m *Manager) missionFarm(w *Worker) error {
 					return
 				}
 
-				if _, err := w.ClaimMission(mission.ID); err != nil {
+				if _, err := w.User().ClaimMission(mission.ID); err != nil {
 					w.log(err)
 					return
 				}
@@ -136,7 +136,7 @@ func (w *Worker) setMissionFarmStatus(status uint8) {
 }
 
 func (w *Worker) getMissionsFlat() ([]api.Mission, error) {
-	missions, err := api.GetMissions(w.Context())
+	missions, err := w.User().GetMissions()
 	if err != nil {
 		return nil, err
 	}

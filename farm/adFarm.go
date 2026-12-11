@@ -23,18 +23,23 @@ func (m *Manager) AdFarm(w *Worker) error {
 
 	for {
 		select {
-		case <-w.Context().Context.Done():
-			return w.Context().Context.Err()
+		case <-w.ctx.Done():
+			return w.ctx.Err()
 		default:
 			w.setAdFarmStatus(AdFarmStatusWatching)
 
-			claimData, err := w.Reward()
+			startData, err := w.User().RewardStart()
+			if err != nil {
+				if err.Error() == "No ad rewards left today" {
+					break
+				}
+				return err
+			}
+
+			claimData, err := w.User().RewardClaim(startData.Ticket)
 			if err != nil {
 				if err.Error() == "That ad is no longer claimable" {
 					continue
-				}
-				if err.Error() == "No ad rewards left today" {
-					break
 				}
 				return err
 			}
