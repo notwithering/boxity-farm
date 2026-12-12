@@ -165,6 +165,8 @@ function addListeners() {
 		act("/api/workers", { amount: Number(document.getElementById("add-amount").value) });
 	});
 
+	document.getElementById("remove-workers").addEventListener("click", () => actWithWorkers("/api/workers/remove"));
+
 	document.getElementById("import-workers-form").addEventListener("submit", async (e) => {
 		e.preventDefault();
 
@@ -197,7 +199,6 @@ function addListeners() {
 	});
 
 	document.getElementById("update-workers").addEventListener("click", () => actWithWorkers("/api/workers/update"));
-	document.getElementById("remove-workers").addEventListener("click", () => actWithWorkers("/api/workers/remove"));
 	document.getElementById("reauth-workers").addEventListener("click", () => actWithWorkers("/api/workers/reauth"));
 }
 

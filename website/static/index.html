@@ -43,7 +43,7 @@
 			</table>
 
 			<fieldset>
-				<legend>add workers</legend>
+				<legend>add/remove</legend>
 				<form id="add-workers-form">
 					<label>
 						amount
@@ -51,10 +51,17 @@
 					</label>
 					<button>add</button>
 				</form>
+				<button id="remove-workers">remove</button>
+			</fieldset>
+
+			<fieldset>
+				<legend>import/export</legend>
+
 				<form id="import-workers-form">
 					<input id="sessions-file" type="file" />
 					<button>import</button>
 				</form>
+				<a href="/api/workers/export" download="boxity-sessions.txt">export</a>
 			</fieldset>
 
 			<fieldset>
@@ -79,11 +86,10 @@
 			</fieldset>
 
 			<fieldset>
-				<legend>manage</legend>
+				<legend>fix stuff</legend>
+
 				<button id="update-workers">update</button>
-				<button id="remove-workers">remove</button>
 				<button id="reauth-workers">reauth</button>
-				<a href="/api/workers/export" download="boxity-sessions.txt">export</a>
 			</fieldset>
 		</section>
 	</body>
