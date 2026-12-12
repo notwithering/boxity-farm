@@ -24,6 +24,7 @@ func RewardStart(ctx Context) (RewardStartData, error) {
 	if err != nil {
 		return RewardStartData{}, err
 	}
+	defer resp.Body.Close()
 
 	return parse[RewardStartData](resp)
 }
@@ -49,6 +50,7 @@ func RewardClaim(ctx Context, ticket string) (RewardClaimData, error) {
 	if err != nil {
 		return RewardClaimData{}, err
 	}
+	defer resp.Body.Close()
 
 	return parse[RewardClaimData](resp)
 }

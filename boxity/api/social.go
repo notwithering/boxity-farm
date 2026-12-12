@@ -17,6 +17,7 @@ func GetUserMe(ctx Context) (User, error) {
 	if err != nil {
 		return User{}, err
 	}
+	defer resp.Body.Close()
 
 	return parse[User](resp)
 }
@@ -33,6 +34,7 @@ func GetUser(ctx Context, username string) (User, error) {
 	if err != nil {
 		return User{}, err
 	}
+	defer resp.Body.Close()
 
 	return parse[User](resp)
 }
@@ -45,10 +47,11 @@ func FollowUser(ctx Context, userID string) error {
 
 	ctx.addContext(req)
 
-	_, err = doWithBackoff(req)
+	resp, err := doWithBackoff(req)
 	if err != nil {
 		return err
 	}
+	defer resp.Body.Close()
 
 	return nil
 }
@@ -76,6 +79,7 @@ func GetConnectionRequests(ctx Context) (ConnectionRequestList, error) {
 	if err != nil {
 		return ConnectionRequestList{}, err
 	}
+	defer resp.Body.Close()
 
 	return parse[ConnectionRequestList](resp)
 }
@@ -88,10 +92,11 @@ func ConnectionRequestUser(ctx Context, userID string) error {
 
 	ctx.addContext(req)
 
-	_, err = doWithBackoff(req)
+	resp, err := doWithBackoff(req)
 	if err != nil {
 		return err
 	}
+	defer resp.Body.Close()
 
 	return nil
 }
@@ -104,10 +109,11 @@ func ConnectionAccept(ctx Context, requestID string) error {
 
 	ctx.addContext(req)
 
-	_, err = doWithBackoff(req)
+	resp, err := doWithBackoff(req)
 	if err != nil {
 		return err
 	}
+	defer resp.Body.Close()
 
 	return nil
 }
@@ -141,6 +147,7 @@ func MakeMessage(ctx Context, conversationID, content string) (Message, error) {
 	if err != nil {
 		return Message{}, err
 	}
+	defer resp.Body.Close()
 
 	return parse[Message](resp)
 }

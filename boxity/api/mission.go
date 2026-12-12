@@ -20,6 +20,7 @@ func ClaimMission(ctx Context, missionID string) (ClaimMissionData, error) {
 	if err != nil {
 		return ClaimMissionData{}, err
 	}
+	defer resp.Body.Close()
 
 	return parse[ClaimMissionData](resp)
 }
@@ -57,5 +58,7 @@ func GetMissions(ctx Context) (Missions, error) {
 	if err != nil {
 		return Missions{}, err
 	}
+	defer resp.Body.Close()
+
 	return parse[Missions](resp)
 }

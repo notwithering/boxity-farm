@@ -49,6 +49,7 @@ func MakeTrade(ctx Context, trade TradeRequest) (Trade, error) {
 	if err != nil {
 		return Trade{}, err
 	}
+	defer resp.Body.Close()
 
 	return parse[Trade](resp)
 }
@@ -65,6 +66,7 @@ func GetTrades(ctx Context) ([]Trade, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer resp.Body.Close()
 
 	data, err := parse[struct {
 		Trades []Trade `json:"trades"`
@@ -90,6 +92,7 @@ func RespondTrade(ctx Context, tradeId string, accept bool) (Trade, error) {
 	if err != nil {
 		return Trade{}, err
 	}
+	defer resp.Body.Close()
 
 	return parse[Trade](resp)
 }
