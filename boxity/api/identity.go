@@ -1,8 +1,6 @@
 package api
 
 import (
-	"encoding/json"
-	"io"
 	"net/http"
 	"time"
 )
@@ -89,13 +87,8 @@ func Bootstrap(ctx Context) (BootstrapData, error) {
 	}
 	defer resp.Body.Close()
 
-	body, err := io.ReadAll(resp.Body)
+	principal, err := parse[Principal](resp)
 	if err != nil {
-		return BootstrapData{}, err
-	}
-
-	var principal Principal
-	if err := json.Unmarshal(body, &principal); err != nil {
 		return BootstrapData{}, err
 	}
 
