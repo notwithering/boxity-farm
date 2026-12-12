@@ -22,28 +22,6 @@ func NewUser(ctx context.Context) *User {
 	}
 }
 
-// TODO
-// func (w *User) run() {
-// 	for {
-// 		select {
-// 		case <-w.Context().Context.Done():
-// 			return
-// 		case <-time.Tick(13 * time.Minute):
-// 			w.mu.RLock()
-// 			loggedIn := w.loggedIn
-// 			w.mu.RUnlock()
-//
-// 			if !loggedIn {
-// 				continue
-// 			}
-//
-// 			if err := w.Login(); err != nil {
-// 				w.log(err)
-// 			}
-// 		}
-// 	}
-// }
-
 func (u *User) Context() api.Context {
 	u.mu.RLock()
 	defer u.mu.RUnlock()
@@ -71,6 +49,12 @@ func (u *User) sleep(d time.Duration) bool {
 
 func (u *User) log(a ...any) {
 	fmt.Println(a...)
+}
+
+func (u *User) SetSession(s string) {
+	u.mu.Lock()
+	u.ctx.Session = s
+	u.mu.Unlock()
 }
 
 func (u *User) Login() error {

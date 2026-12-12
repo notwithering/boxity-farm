@@ -34,9 +34,11 @@ func NewHandler(manager *farm.Manager) *Handler {
 	h.mux.Handle("GET /", http.FileServerFS(root))
 
 	h.mux.HandleFunc("GET /api/state", h.state)
+	h.mux.HandleFunc("GET /api/workers/export", h.export)
 
 	h.mux.HandleFunc("POST /api/errors/clear", h.action(h.clearErrors))
 	h.mux.HandleFunc("POST /api/workers", h.action(h.newWorkers))
+	h.mux.HandleFunc("POST /api/workers/import", h.action(h.importWorkers))
 	h.mux.HandleFunc("POST /api/workers/update", h.action(h.update))
 	h.mux.HandleFunc("POST /api/workers/remove", h.action(h.remove))
 	h.mux.HandleFunc("POST /api/workers/reauth", h.action(h.reauth))
@@ -137,10 +139,19 @@ func (h *Handler) state(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (h *Handler) export(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/plain")
+	w.Header().Set("Cache-Control", "no-store")
+	for worker := range h.manager.Workers() {
+		fmt.Fprintln(w, worker.User().Context().Session)
+	}
+}
+
 type request struct {
-	Workers   []int  `json:"workers"`
-	Amount    int    `json:"amount"`
-	Recipient string `json:"recipient"`
+	Workers   []int    `json:"workers"`
+	Amount    int      `json:"amount"`
+	Recipient string   `json:"recipient"`
+	Sessions  []string `json:"sessions"`
 }
 
 func (h *Handler) action(fn func(request)) http.HandlerFunc {
@@ -181,6 +192,18 @@ func (h *Handler) newWorkers(req request) {
 	for range amount {
 		w := h.manager.NewWorker()
 		if err := w.User().Login(); err != nil {
+			h.error(err)
+		}
+	}
+}
+
+func (h *Handler) importWorkers(req request) {
+	for _, session := range req.Sessions {
+		worker := h.manager.NewWorker()
+		user := worker.User()
+
+		user.SetSession(session)
+		if err := user.Login(); err != nil {
 			h.error(err)
 		}
 	}

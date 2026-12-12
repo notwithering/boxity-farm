@@ -165,6 +165,21 @@ function addListeners() {
 		act("/api/workers", { amount: Number(document.getElementById("add-amount").value) });
 	});
 
+	document.getElementById("import-workers-form").addEventListener("submit", async (e) => {
+		e.preventDefault();
+
+		const file = document.getElementById("sessions-file").files[0];
+		if (!file) return;
+
+		const text = await file.text();
+		const lines = text
+			.split(/\r?\n/)
+			.map((line) => line.trim())
+			.filter((line) => line !== "");
+
+		act("/api/workers/import", { sessions: lines });
+	});
+
 	document.getElementById("start-ad-farm").addEventListener("click", () => {
 		actWithWorkers("/api/farm/ad/start");
 	});
