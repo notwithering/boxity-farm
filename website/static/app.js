@@ -51,6 +51,7 @@ function renderErrors() {
 function renderWorkers() {
 	document.getElementById("no-workers").hidden = !!workers.length;
 	document.getElementById("workers-table").hidden = !workers.length;
+	document.getElementById("worker-count").textContent = workers.length;
 	document.getElementById("total-bux").textContent = totalBux;
 
 	const rows = workers.map((w) => {
