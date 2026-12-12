@@ -81,7 +81,20 @@ func Bootstrap(ctx Context) (BootstrapData, error) {
 	req.Header.Set("upgrade-insecure-requests", "1")
 	req.Header.Set("user-agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36")
 
-	resp, err := do(req)
+	monitor := func(resp *http.Response) bool {
+		data, err := parse[errorData](resp)
+		if err != nil {
+			return false
+		}
+
+		if data.Code == "BOOTSTRAP_CHALLENGE_REQUIRED" {
+			return true
+		}
+
+		return false
+	}
+
+	resp, err := doWithBackoffWithMonitor(req, monitor)
 	if err != nil {
 		return BootstrapData{}, err
 	}

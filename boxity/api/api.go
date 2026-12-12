@@ -48,7 +48,7 @@ const (
 
 var limiter = rate.NewLimiter(rate.Every(500*time.Millisecond), 30)
 
-func doWithBackoff(req *http.Request) (*http.Response, error) {
+func doWithBackoffWithMonitor(req *http.Request, monitorFn func(*http.Response) bool) (*http.Response, error) {
 	ctx := req.Context()
 	backoff := time.Second
 
@@ -70,6 +70,10 @@ func doWithBackoff(req *http.Request) (*http.Response, error) {
 			return resp, nil
 		}
 
+		if monitorFn != nil && monitorFn(resp) {
+			return nil, err
+		}
+
 		if resp != nil && resp.StatusCode == http.StatusTooManyRequests && attempt < maxAttempts {
 			wait := retryAfter(resp, backoff)
 			if ctxSleep(ctx, wait) {
@@ -81,6 +85,10 @@ func doWithBackoff(req *http.Request) (*http.Response, error) {
 
 		return nil, err
 	}
+}
+
+func doWithBackoff(req *http.Request) (*http.Response, error) {
+	return doWithBackoffWithMonitor(req, nil)
 }
 
 func ctxSleep(ctx context.Context, d time.Duration) bool {
@@ -106,6 +114,12 @@ func retryAfter(resp *http.Response, fallback time.Duration) time.Duration {
 	return min(d, maxRetryWait)
 }
 
+type errorData struct {
+	Code    string `json:"code"`
+	Error   string `json:"error"`
+	Message string `json:"message"`
+}
+
 func do(req *http.Request) (*http.Response, error) {
 	resp, err := client.Do(req)
 	if err != nil {
@@ -122,11 +136,8 @@ func do(req *http.Request) (*http.Response, error) {
 		return resp, readErr
 	}
 
-	var errData struct {
-		Code    string `json:"code"`
-		Error   string `json:"error"`
-		Message string `json:"message"`
-	}
+	var errData errorData
+
 	if json.Unmarshal(body, &errData) == nil {
 		if errData.Code != "" && errData.Error != "" && errData.Message != "" {
 			return resp, fmt.Errorf("%s: %s: %s", errData.Code, errData.Error, errData.Message)
