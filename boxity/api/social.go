@@ -56,6 +56,23 @@ func FollowUser(ctx Context, userID string) error {
 	return nil
 }
 
+func GetFollowing(ctx Context) ([]User, error) {
+	req, err := newRequestWithContext(ctx.Context, http.MethodGet, "/v1/social/following", nil)
+	if err != nil {
+		return nil, err
+	}
+
+	ctx.addContext(req)
+
+	resp, err := doWithBackoff(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	return parse[[]User](resp)
+}
+
 type ConnectionRequest struct {
 	ID        string    `json:"_id"`
 	User      User      `json:"user"`
@@ -65,6 +82,23 @@ type ConnectionRequest struct {
 type ConnectionRequestList struct {
 	Incoming []ConnectionRequest `json:"incoming"`
 	Outgoing []ConnectionRequest `json:"outgoing"`
+}
+
+func GetConnections(ctx Context) ([]User, error) {
+	req, err := newRequestWithContext(ctx.Context, http.MethodGet, "/v1/social/connections", nil)
+	if err != nil {
+		return nil, err
+	}
+
+	ctx.addContext(req)
+
+	resp, err := doWithBackoff(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	return parse[[]User](resp)
 }
 
 func GetConnectionRequests(ctx Context) (ConnectionRequestList, error) {

@@ -14,8 +14,14 @@ var errNotApplicable = errors.New("not applicable")
 
 var missionFuncs = map[string]func(m *Manager, w *Worker, num int) error{
 	"follow-*-people": func(m *Manager, w *Worker, num int) error {
+		following, err := w.User().GetFollowing()
+		if err != nil {
+			return err
+		}
+		followingMap := usersToTruthTable(following)
+
 		targets := m.workersAfter(w.ID, num, func(w *Worker) bool {
-			return true
+			return !followingMap[w.User().Data().ID]
 		})
 		if len(targets) < num {
 			return errNotApplicable
@@ -30,8 +36,14 @@ var missionFuncs = map[string]func(m *Manager, w *Worker, num int) error{
 		return nil
 	},
 	"add-*-friend": func(m *Manager, w *Worker, num int) error {
+		friends, err := w.User().GetConnections()
+		if err != nil {
+			return err
+		}
+		friendMap := usersToTruthTable(friends)
+
 		targets := m.workersAfter(w.ID, num, func(w *Worker) bool {
-			return true
+			return !friendMap[w.User().Data().ID]
 		})
 		if len(targets) < num {
 			return errNotApplicable
@@ -185,4 +197,12 @@ func (m *Manager) workersAfter(id, n int, cond func(*Worker) bool) []*Worker {
 		out[k] = w
 	}
 	return out
+}
+
+func usersToTruthTable(users []api.User) map[string]bool {
+	m := make(map[string]bool, len(users))
+	for _, user := range users {
+		m[user.ID] = true
+	}
+	return m
 }

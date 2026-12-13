@@ -143,8 +143,16 @@ func (u *User) Update() error {
 	return nil
 }
 
+func (u *User) GetFollowing() ([]api.User, error) {
+	return api.GetFollowing(u.Context())
+}
+
 func (u *User) FollowUser(userId string) error {
 	return api.FollowUser(u.Context(), userId)
+}
+
+func (u *User) GetConnections() ([]api.User, error) {
+	return api.GetConnections(u.Context())
 }
 
 func (u *User) GetConnectionRequests() (api.ConnectionRequestList, error) {
