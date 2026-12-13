@@ -14,7 +14,9 @@ var errNotApplicable = errors.New("not applicable")
 
 var missionFuncs = map[string]func(m *Manager, w *Worker, num int) error{
 	"follow-*-people": func(m *Manager, w *Worker, num int) error {
-		targets := m.workersAfter(w.ID, num)
+		targets := m.workersAfter(w.ID, num, func(w *Worker) bool {
+			return true
+		})
 		if len(targets) < num {
 			return errNotApplicable
 		}
@@ -28,7 +30,9 @@ var missionFuncs = map[string]func(m *Manager, w *Worker, num int) error{
 		return nil
 	},
 	"add-*-friend": func(m *Manager, w *Worker, num int) error {
-		targets := m.workersAfter(w.ID, num)
+		targets := m.workersAfter(w.ID, num, func(w *Worker) bool {
+			return true
+		})
 		if len(targets) < num {
 			return errNotApplicable
 		}
@@ -42,7 +46,9 @@ var missionFuncs = map[string]func(m *Manager, w *Worker, num int) error{
 		return nil
 	},
 	"send-*-messages": func(m *Manager, w *Worker, num int) error {
-		targets := m.workersAfter(w.ID, 1)
+		targets := m.workersAfter(w.ID, 1, func(w *Worker) bool {
+			return true
+		})
 		if len(targets) < 1 {
 			return errNotApplicable
 		}
@@ -150,7 +156,7 @@ func (w *Worker) getMissionsFlat() ([]api.Mission, error) {
 	return flat, nil
 }
 
-func (m *Manager) workersAfter(id, n int) []*Worker {
+func (m *Manager) workersAfter(id, n int, cond func(*Worker) bool) []*Worker {
 	if n <= 0 {
 		return nil
 	}
@@ -171,7 +177,12 @@ func (m *Manager) workersAfter(id, n int) []*Worker {
 	n = min(n, len(ids))
 	out := make([]*Worker, n)
 	for k := range out {
-		out[k] = m.workers[ids[(i+k)%len(ids)]]
+		w := m.workers[ids[(i+k)%len(ids)]]
+		if !cond(w) {
+			continue
+		}
+
+		out[k] = w
 	}
 	return out
 }
