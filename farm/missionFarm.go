@@ -58,9 +58,7 @@ var missionFuncs = map[string]func(m *Manager, w *Worker, num int) error{
 		return nil
 	},
 	"send-*-messages": func(m *Manager, w *Worker, num int) error {
-		targets := m.workersAfter(w.ID, 1, func(w *Worker) bool {
-			return true
-		})
+		targets := m.workersAfter(w.ID, 1, nil)
 		if len(targets) < 1 {
 			return errNotApplicable
 		}
@@ -190,7 +188,7 @@ func (m *Manager) workersAfter(id, n int, cond func(*Worker) bool) []*Worker {
 	out := make([]*Worker, n)
 	for k := range out {
 		w := m.workers[ids[(i+k)%len(ids)]]
-		if !cond(w) {
+		if cond != nil && !cond(w) {
 			continue
 		}
 
