@@ -33,18 +33,17 @@ func NewHandler(manager *farm.Manager) *Handler {
 	}
 	h.mux.Handle("GET /", http.FileServerFS(root))
 
-	h.mux.HandleFunc("GET /api/state", h.state)
-	h.mux.HandleFunc("GET /api/workers/export", h.export)
+	h.mux.HandleFunc("GET /api/state", h.getState)
+	h.mux.HandleFunc("GET /api/workers/export", h.exportWorkers)
 
-	h.mux.HandleFunc("POST /api/errors/clear", h.action(h.clearErrors))
-	h.mux.HandleFunc("POST /api/workers", h.action(h.newWorkers))
-	h.mux.HandleFunc("POST /api/workers/import", h.action(h.importWorkers))
-	h.mux.HandleFunc("POST /api/workers/update", h.action(h.update))
-	h.mux.HandleFunc("POST /api/workers/remove", h.action(h.remove))
-	h.mux.HandleFunc("POST /api/workers/reauth", h.action(h.reauth))
-	h.mux.HandleFunc("POST /api/farm/ad/start", h.action(h.startAdFarm))
-	h.mux.HandleFunc("POST /api/farm/mission/start", h.action(h.startMissionFarm))
-	h.mux.HandleFunc("POST /api/transfer", h.action(h.transfer))
+	h.mux.HandleFunc("POST /api/workers", h.newWorkers)
+	h.mux.HandleFunc("POST /api/workers/import", h.importWorkers)
+	h.mux.HandleFunc("POST /api/workers/update", h.updateWorkers)
+	h.mux.HandleFunc("POST /api/workers/remove", h.removeWorkers)
+	h.mux.HandleFunc("POST /api/workers/reauth", h.reauthWorkers)
+	h.mux.HandleFunc("POST /api/farm/ad/start", h.startAdFarm)
+	h.mux.HandleFunc("POST /api/farm/mission/start", h.startMissionFarm)
+	h.mux.HandleFunc("POST /api/transfer", h.transfer)
 
 	return h
 }
@@ -70,12 +69,6 @@ func (h *Handler) errorStrings() []string {
 	return out
 }
 
-func (h *Handler) clearErrors(request) {
-	h.mutex.Lock()
-	h.errors = nil
-	h.mutex.Unlock()
-}
-
 type workerJSON struct {
 	ID                int    `json:"id"`
 	LoggedIn          bool   `json:"loggedIn"`
@@ -92,7 +85,7 @@ type stateJSON struct {
 	TotalBux int          `json:"totalBux"`
 }
 
-func (h *Handler) state(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) getState(w http.ResponseWriter, r *http.Request) {
 	state := stateJSON{
 		Workers: []workerJSON{},
 	}
@@ -139,7 +132,7 @@ func (h *Handler) state(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (h *Handler) export(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) exportWorkers(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain")
 	w.Header().Set("Cache-Control", "no-store")
 	for worker := range h.manager.Workers() {
@@ -147,35 +140,27 @@ func (h *Handler) export(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-type request struct {
-	Workers   []int    `json:"workers"`
-	Amount    int      `json:"amount"`
-	Recipient string   `json:"recipient"`
-	Sessions  []string `json:"sessions"`
-}
+func (h *Handler) asJSON[T any](w http.ResponseWriter, r *http.Request) (T, bool) {
+	var zero T
 
-func (h *Handler) action(fn func(request)) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
-			http.Error(w, "expected application/json", http.StatusUnsupportedMediaType)
-			return
-		}
-
-		var req request
-		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			h.error(fmt.Errorf("bad request: %w", err))
-		} else {
-			fn(req)
-		}
-
-		w.WriteHeader(http.StatusNoContent)
+	if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+		http.Error(w, "expected application/json", http.StatusUnsupportedMediaType)
+		return zero, false
 	}
+
+	var req T
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.error(fmt.Errorf("bad request: %w", err))
+		return zero, false
+	}
+
+	return req, true
 }
 
-func (h *Handler) selectedWorkers(req request) []*farm.Worker {
+func (h *Handler) toWorkers(workerIds []int) []*farm.Worker {
 	var workers []*farm.Worker
-	for _, id := range req.Workers {
+	for _, id := range workerIds {
 		if worker, ok := h.manager.GetWorker(id); ok {
 			workers = append(workers, worker)
 		}
@@ -186,8 +171,15 @@ func (h *Handler) selectedWorkers(req request) []*farm.Worker {
 	return workers
 }
 
-func (h *Handler) newWorkers(req request) {
-	amount := min(max(req.Amount, 1), 99)
+func (h *Handler) newWorkers(w http.ResponseWriter, r *http.Request) {
+	data, ok := h.asJSON[struct {
+		Amount int `json:"amount"`
+	}](w, r)
+	if !ok {
+		return
+	}
+
+	amount := min(max(data.Amount, 1), 99)
 
 	for range amount {
 		w := h.manager.NewWorker()
@@ -197,8 +189,15 @@ func (h *Handler) newWorkers(req request) {
 	}
 }
 
-func (h *Handler) importWorkers(req request) {
-	for _, session := range req.Sessions {
+func (h *Handler) importWorkers(w http.ResponseWriter, r *http.Request) {
+	data, ok := h.asJSON[struct {
+		Sessions []string `json:"sessions"`
+	}](w, r)
+	if !ok {
+		return
+	}
+
+	for _, session := range data.Sessions {
 		worker := h.manager.NewWorker()
 		user := worker.User()
 
@@ -209,8 +208,15 @@ func (h *Handler) importWorkers(req request) {
 	}
 }
 
-func (h *Handler) startAdFarm(req request) {
-	for _, worker := range h.selectedWorkers(req) {
+func (h *Handler) startAdFarm(w http.ResponseWriter, r *http.Request) {
+	data, ok := h.asJSON[struct {
+		Workers []int `json:"workers"`
+	}](w, r)
+	if !ok {
+		return
+	}
+
+	for _, worker := range h.toWorkers(data.Workers) {
 		go func() {
 			if err := h.manager.AdFarm(worker); err != nil {
 				h.error(err)
@@ -219,8 +225,15 @@ func (h *Handler) startAdFarm(req request) {
 	}
 }
 
-func (h *Handler) startMissionFarm(req request) {
-	for _, worker := range h.selectedWorkers(req) {
+func (h *Handler) startMissionFarm(w http.ResponseWriter, r *http.Request) {
+	data, ok := h.asJSON[struct {
+		Workers []int `json:"workers"`
+	}](w, r)
+	if !ok {
+		return
+	}
+
+	for _, worker := range h.toWorkers(data.Workers) {
 		go func() {
 			if err := h.manager.MissionFarm(worker); err != nil {
 				h.error(err)
@@ -229,18 +242,27 @@ func (h *Handler) startMissionFarm(req request) {
 	}
 }
 
-func (h *Handler) transfer(req request) {
-	recipient := strings.ToLower(strings.TrimSpace(req.Recipient))
+func (h *Handler) transfer(w http.ResponseWriter, r *http.Request) {
+	data, ok := h.asJSON[struct {
+		Workers   []int  `json:"workers"`
+		Recipient string `json:"recipient"`
+		Amount    int    `json:"amount"`
+	}](w, r)
+	if !ok {
+		return
+	}
+
+	recipient := strings.ToLower(strings.TrimSpace(data.Recipient))
 	if recipient == "" {
 		h.error(errors.New("enter a recipient"))
 		return
 	}
-	if req.Amount <= 1 {
+	if data.Amount <= 1 {
 		h.error(errors.New("transfer amount <= 0"))
 		return
 	}
 
-	sources := h.selectedWorkers(req)
+	sources := h.toWorkers(data.Workers)
 
 	var dst *farm.Worker
 	for worker := range h.manager.Workers() {
@@ -256,13 +278,13 @@ func (h *Handler) transfer(req request) {
 		}
 
 		if dst != nil {
-			if err := h.manager.Transfer(src.ID, dst.ID, req.Amount); err != nil {
+			if err := h.manager.Transfer(src.ID, dst.ID, data.Amount); err != nil {
 				h.error(err)
 			}
 			continue
 		}
 
-		amount := min(req.Amount, src.User().Data().Bux)
+		amount := min(data.Amount, src.User().Data().Bux)
 		if amount <= 0 {
 			continue
 		}
@@ -273,22 +295,43 @@ func (h *Handler) transfer(req request) {
 	}
 }
 
-func (h *Handler) update(req request) {
-	for _, worker := range h.selectedWorkers(req) {
+func (h *Handler) updateWorkers(w http.ResponseWriter, r *http.Request) {
+	data, ok := h.asJSON[struct {
+		Workers []int `json:"workers"`
+	}](w, r)
+	if !ok {
+		return
+	}
+
+	for _, worker := range h.toWorkers(data.Workers) {
 		if err := worker.User().Update(); err != nil {
 			h.error(err)
 		}
 	}
 }
 
-func (h *Handler) remove(req request) {
-	for _, worker := range h.selectedWorkers(req) {
+func (h *Handler) removeWorkers(w http.ResponseWriter, r *http.Request) {
+	data, ok := h.asJSON[struct {
+		Workers []int `json:"workers"`
+	}](w, r)
+	if !ok {
+		return
+	}
+
+	for _, worker := range h.toWorkers(data.Workers) {
 		h.manager.RemoveWorker(worker.ID)
 	}
 }
 
-func (h *Handler) reauth(req request) {
-	for _, worker := range h.selectedWorkers(req) {
+func (h *Handler) reauthWorkers(w http.ResponseWriter, r *http.Request) {
+	data, ok := h.asJSON[struct {
+		Workers []int `json:"workers"`
+	}](w, r)
+	if !ok {
+		return
+	}
+
+	for _, worker := range h.toWorkers(data.Workers) {
 		if err := worker.User().Login(); err != nil {
 			h.error(err)
 		}
