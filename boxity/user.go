@@ -188,8 +188,8 @@ func (u *User) NewMessage(conversationID, content string) (api.Message, error) {
 	return api.MakeMessage(u.Context(), conversationID, content)
 }
 
-func (u *User) SetBux(bux int) {
+func (u *User) PatchData(fn func(*api.User)) {
 	u.mu.Lock()
-	u.user.Bux = bux
+	fn(&u.user)
 	u.mu.Unlock()
 }

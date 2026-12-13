@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"main/boxity/api"
 	"maps"
 	"slices"
 	"sync"
@@ -108,7 +109,9 @@ func (m *Manager) Transfer(src, dst, amount int) error {
 		return err
 	}
 
-	srcUser.SetBux(srcUserBux - amount)
+	srcUser.PatchData(func(u *api.User) {
+		u.Bux = srcUserBux - amount
+	})
 
 	return nil
 }
