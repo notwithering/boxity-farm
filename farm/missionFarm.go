@@ -176,24 +176,26 @@ func (m *Manager) workersAfter(id, n int, cond func(*Worker) bool) []*Worker {
 
 	ids := slices.Sorted(maps.Keys(m.workers))
 
-	i, _ := slices.BinarySearch(ids, id)
-	if i < len(ids) && ids[i] == id {
-		ids = slices.Delete(ids, i, i+1)
-	}
-	if len(ids) == 0 {
-		return nil
+	start, found := slices.BinarySearch(ids, id)
+	if found {
+		start++
 	}
 
-	n = min(n, len(ids))
-	out := make([]*Worker, n)
-	for k := range out {
-		w := m.workers[ids[(i+k)%len(ids)]]
+	out := make([]*Worker, 0, n)
+	for k := 0; k < len(ids) && len(out) < n; k++ {
+		wid := ids[(start+k)%len(ids)]
+		if wid == id {
+			continue
+		}
+
+		w := m.workers[wid]
 		if cond != nil && !cond(w) {
 			continue
 		}
 
-		out[k] = w
+		out = append(out, w)
 	}
+
 	return out
 }
 
